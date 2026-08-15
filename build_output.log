@@ -1,0 +1,56 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build -scheme MacCleaner -destination platform=macOS -workspace MacCleaner.xcodeproj/project.xcworkspace -derivedDataPath ./build CODE_SIGN_IDENTITY= CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = 
+    CODE_SIGNING_ALLOWED = NO
+    CODE_SIGNING_REQUIRED = NO
+
+2026-08-15 12:05:53.804 xcodebuild[74158:5221240] [MT] IDESimulatorRuntimeVersionCoordinator: Error loading SDK-to-sim mappings: Error Domain=NSCocoaErrorDomain Code=257 "The file “SDKToSimulatorIndexMapping.plist” couldn’t be opened because you don’t have permission to view it." UserInfo={NSFilePath=/Users/rajkumar/Library/Developer/Xcode/SDKToSimulatorIndexMapping.plist, NSURL=file:///Users/rajkumar/Library/Developer/Xcode/SDKToSimulatorIndexMapping.plist, NSUnderlyingError=0xad46a9920 {Error Domain=NSPOSIXErrorDomain Code=1 "Operation not permitted"}}
+2026-08-15 12:05:53.814 xcodebuild[74158:5221240] [MT] IDESimulatorRuntimeVersionCoordinator: Unable to read RuntimeMap data at /Users/rajkumar/Library/Developer/CoreSimulator/RuntimeMap.plist: Error Domain=NSCocoaErrorDomain Code=257 "The file “RuntimeMap.plist” couldn’t be opened because you don’t have permission to view it." UserInfo={NSFilePath=/Users/rajkumar/Library/Developer/CoreSimulator/RuntimeMap.plist, NSURL=file:///Users/rajkumar/Library/Developer/CoreSimulator/RuntimeMap.plist, NSUnderlyingError=0xad4123930 {Error Domain=NSPOSIXErrorDomain Code=1 "Operation not permitted"}}
+2026-08-15 12:05:53.871 xcodebuild[74158:5221240] [MT] IDESimulatorRuntimeVersionCoordinator: Unable to read RuntimeMap data at /Users/rajkumar/Library/Developer/CoreSimulator/RuntimeMap.plist: Error Domain=NSCocoaErrorDomain Code=257 "The file “RuntimeMap.plist” couldn’t be opened because you don’t have permission to view it." UserInfo={NSFilePath=/Users/rajkumar/Library/Developer/CoreSimulator/RuntimeMap.plist, NSURL=file:///Users/rajkumar/Library/Developer/CoreSimulator/RuntimeMap.plist, NSUnderlyingError=0xad4280090 {Error Domain=NSPOSIXErrorDomain Code=1 "Operation not permitted"}}
+2026-08-15 12:05:53.873 xcodebuild[74158:5221240] [MT] IDESimulatorRuntimeVersionCoordinator: Unable to read RuntimeMap data at /Users/rajkumar/Library/Developer/CoreSimulator/RuntimeMap.plist: Error Domain=NSCocoaErrorDomain Code=257 "The file “RuntimeMap.plist” couldn’t be opened because you don’t have permission to view it." UserInfo={NSFilePath=/Users/rajkumar/Library/Developer/CoreSimulator/RuntimeMap.plist, NSURL=file:///Users/rajkumar/Library/Developer/CoreSimulator/RuntimeMap.plist, NSUnderlyingError=0xad42804b0 {Error Domain=NSPOSIXErrorDomain Code=1 "Operation not permitted"}}
+2026-08-15 12:05:54.388 xcodebuild[74158:5221240] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:macOS, arch:arm64, id:00008112-0002109A3604401E, name:My Mac }
+{ platform:macOS, arch:x86_64, id:00008112-0002109A3604401E, name:My Mac }
+note: Using codesigning identity override: 
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'MacCleaner' in project 'MacCleaner' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 3e07f031867aa0eed3dbe1ce62e93087
+Build description path: /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/build/Build/Intermediates.noindex/XCBuildData/3e07f031867aa0eed3dbe1ce62e93087.xcbuilddata
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/build/SDKStatCaches.noindex/macosx26.5-25F70-e082c4a02f00227109f4ed75e425c832.sdkstatcache
+    cd /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/MacCleaner.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk -o /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/build/SDKStatCaches.noindex/macosx26.5-25F70-e082c4a02f00227109f4ed75e425c832.sdkstatcache
+
+ProcessInfoPlistFile /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/build/Build/Products/Debug/MacCleaner.app/Contents/Info.plist /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/build/Build/Intermediates.noindex/MacCleaner.build/Debug/MacCleaner.build/empty-MacCleaner.plist (in target 'MacCleaner' from project 'MacCleaner')
+    cd /Users/rajkumar/Desktop/Raj/iOS/MacCleaner
+    builtin-infoPlistUtility /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/build/Build/Intermediates.noindex/MacCleaner.build/Debug/MacCleaner.build/empty-MacCleaner.plist -producttype com.apple.product-type.application -genpkginfo /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/build/Build/Products/Debug/MacCleaner.app/Contents/PkgInfo -expandbuildsettings -platform macosx -additionalcontentfile /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/build/Build/Intermediates.noindex/MacCleaner.build/Debug/MacCleaner.build/assetcatalog_generated_info.plist -o /Users/rajkumar/Desktop/Raj/iOS/MacCleaner/build/Build/Products/Debug/MacCleaner.app/Contents/Info.plist
+
+** BUILD SUCCEEDED **
+

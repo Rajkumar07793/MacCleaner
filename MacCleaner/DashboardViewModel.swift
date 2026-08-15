@@ -8,12 +8,18 @@ import Combine
 
 @MainActor
 class DashboardViewModel: ObservableObject {
-    @Published var items: [CleanerItem] = []
+    @Published var items: [CleanerItem] = [] {
+        didSet { applyFilterAndSort() }
+    }
     @Published var selection: Set<UUID> = []
     @Published var errorMessage: String? = nil
     @Published var isScanning: Bool = false
+    @Published var isDeleting: Bool = false
+    @Published var scannedItemCount: Int = 0
+    @Published var scannedDataSize: Int64 = 0
     @Published var purgeStatusMessage: String? = nil
     @Published var logs: [String] = []
+    @Published var includeHiddenFiles: Bool = false
     
     func appendLog(_ message: String) {
         let formatter = DateFormatter()
@@ -32,26 +38,58 @@ class DashboardViewModel: ObservableObject {
     // Filter State
     enum FilterType: String, CaseIterable {
         case all = "ALL"
+        case large = "LARGE"
         case audio = "AUDIO"
         case video = "VIDEO"
         case docs = "DOCS"
     }
-    @Published var currentFilter: FilterType = .all
+    @Published var currentFilter: FilterType = .all {
+        didSet { applyFilterAndSort() }
+    }
     
-    var filteredItems: [CleanerItem] {
+    // Sort State
+    enum SortType: String, CaseIterable {
+        case name = "NAME"
+        case kind = "KIND"
+        case dateModified = "DATE MODIFIED"
+        case dateCreated = "DATE CREATED"
+        case size = "SIZE"
+    }
+    @Published var currentSort: SortType = .size {
+        didSet { applyFilterAndSort() }
+    }
+    
+    @Published var filteredItems: [CleanerItem] = []
+    
+    private func applyFilterAndSort() {
+        var result: [CleanerItem]
         switch currentFilter {
         case .all:
-            return items
+            result = items
+        case .large:
+            result = items.filter { $0.size >= 100 * 1024 * 1024 }
         case .audio:
-            let exts = ["mp3", "wav", "m4a", "flac", "aac"]
-            return items.filter { exts.contains($0.path.pathExtension.lowercased()) }
+            result = items.filter { ["mp3", "wav", "m4a", "flac"].contains($0.path.pathExtension.lowercased()) }
         case .video:
-            let exts = ["mp4", "mov", "avi", "mkv", "flv"]
-            return items.filter { exts.contains($0.path.pathExtension.lowercased()) }
+            result = items.filter { ["mp4", "mkv", "mov", "avi"].contains($0.path.pathExtension.lowercased()) }
         case .docs:
-            let exts = ["pdf", "doc", "docx", "txt", "rtf", "xls", "xlsx", "csv"]
-            return items.filter { exts.contains($0.path.pathExtension.lowercased()) }
+            result = items.filter { ["pdf", "doc", "docx", "txt", "rtf", "pages"].contains($0.path.pathExtension.lowercased()) }
         }
+        
+        switch currentSort {
+        case .size:
+            result.sort { $0.size > $1.size }
+        case .name:
+            result.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        case .kind:
+            result.sort { $0.path.pathExtension.localizedStandardCompare($1.path.pathExtension) == .orderedAscending }
+        case .dateModified:
+            result.sort { $0.dateModified > $1.dateModified }
+        case .dateCreated:
+            result.sort { $0.dateCreated > $1.dateCreated }
+        }
+        
+        filteredItems = result
     }
     
     init() {
@@ -88,36 +126,60 @@ class DashboardViewModel: ObservableObject {
         errorMessage = nil
         
         let folders = targetFolders
+        let includeHidden = includeHiddenFiles
         guard !folders.isEmpty else { return }
         
         isScanning = true
+        scannedItemCount = 0
+        scannedDataSize = 0
         appendLog("Initiating scan for sectors: \(folders.map { $0.lastPathComponent }.joined(separator: ", "))")
         
         // Performing the actual file listing on a background task to avoid blocking the main thread
-        let scannedItems = await Task.detached(priority: .userInitiated) { () -> [CleanerItem] in
+        let scannedItems = await Task.detached(priority: .userInitiated) { [weak self] () -> [CleanerItem] in
             let fm = FileManager.default
-            let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .localizedNameKey]
+            let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .localizedNameKey, .creationDateKey, .contentModificationDateKey]
             var foundItems: [CleanerItem] = []
+            var localCount = 0
+            var localSize: Int64 = 0
+            
+            var options: FileManager.DirectoryEnumerationOptions = [.skipsPackageDescendants]
+            if !includeHidden {
+                options.insert(.skipsHiddenFiles)
+            }
             
             for folder in folders {
                 guard let enumerator = fm.enumerator(
                     at: folder,
                     includingPropertiesForKeys: keys,
-                    options: [.skipsHiddenFiles, .skipsPackageDescendants],
+                    options: options,
                     errorHandler: nil
                 ) else {
                     continue
                 }
                 
-                for case let fileURL as URL in enumerator {
+                while let fileURL = enumerator.nextObject() as? URL {
                     do {
                         let resourceValues = try fileURL.resourceValues(forKeys: Set(keys))
                         if resourceValues.isRegularFile ?? false {
                             let name = resourceValues.localizedName ?? fileURL.lastPathComponent
                             let size = Int64(resourceValues.fileSize ?? 0)
+                            let dateCreated = resourceValues.creationDate ?? Date.distantPast
+                            let dateModified = resourceValues.contentModificationDate ?? Date.distantPast
                             
-                            let item = CleanerItem(name: name, size: size, path: fileURL)
+                            let item = CleanerItem(name: name, size: size, path: fileURL, dateModified: dateModified, dateCreated: dateCreated)
                             foundItems.append(item)
+                            
+                            localCount += 1
+                            localSize += size
+                            
+                            if localCount % 500 == 0 {
+                                let c = localCount
+                                let s = localSize
+                                Task { @MainActor in
+                                    self?.scannedItemCount = c
+                                    self?.scannedDataSize = s
+                                }
+                            }
                         }
                     } catch {
                         // Ignore individual file errors and continue
@@ -145,6 +207,8 @@ class DashboardViewModel: ObservableObject {
         
         guard !itemsToClean.isEmpty else { return }
         
+        isDeleting = true
+        
         let deletedIDs = await Task.detached(priority: .userInitiated) { () -> (Set<UUID>, String?) in
             let fm = FileManager.default
             var successfullyDeleted = Set<UUID>()
@@ -154,7 +218,6 @@ class DashboardViewModel: ObservableObject {
                 do {
                     try fm.removeItem(at: item.path)
                     successfullyDeleted.insert(item.id)
-                    // Note: Append log requires access to MainActor, calling directly here is not safe.
                 } catch {
                     lastError = error.localizedDescription
                 }
@@ -172,6 +235,7 @@ class DashboardViewModel: ObservableObject {
         }
         
         self.selection = []
+        self.isDeleting = false
         appendLog("Purge complete.")
         
         self.updateDiskStats()
@@ -186,6 +250,7 @@ class DashboardViewModel: ObservableObject {
         case cocoapodsCache = "COCOAPODS CACHE"
         case antigravityLeftovers = "ANTIGRAVITY LEFTOVERS"
         case flutterProjects = "FLUTTER PROJECTS"
+        case userCaches = "USER CACHES"
         
         var id: String { self.rawValue }
     }
@@ -209,6 +274,8 @@ class DashboardViewModel: ObservableObject {
             command = "rm -rf ~/.antigravity ~/.gemini ~/.antigravity-ide"
         case .flutterProjects:
             command = "find ~/Desktop/Raj/Flutter\\ projects -name pubspec.yaml -exec dirname {} \\; | xargs -I {} sh -c 'cd \"{}\" && flutter clean'"
+        case .userCaches:
+            command = "rm -rf ~/Library/Caches/*"
         }
         
         appendLog("Executing protocol: \(purge.rawValue)")

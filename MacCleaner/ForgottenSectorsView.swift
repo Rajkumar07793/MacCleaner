@@ -147,7 +147,8 @@ struct ForgottenSectorsView: View {
                         Spacer()
                     }
                 } else {
-                    ScrollView {
+                    ScrollViewReader { proxy in
+                        ScrollView {
                         LazyVStack(spacing: 8) {
                             ForEach(viewModel.sortedFiles) { file in
                                 Button(action: {
@@ -173,9 +174,16 @@ struct ForgottenSectorsView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .focused($focusedSectorId, equals: file.id)
+                                .id(file.id)
                             }
                         }
+                        }
                         .padding()
+                        .onChange(of: focusedSectorId) { _, newValue in
+                            if let newValue {
+                                withAnimation { proxy.scrollTo(newValue, anchor: .center) }
+                            }
+                        }
                     }
                     .onMoveCommand { direction in
                         guard let currentFocus = focusedSectorId,
@@ -197,6 +205,7 @@ struct ForgottenSectorsView: View {
                             }
                         case .left:
                             focusLeftPanel = true
+                            focusedSectorId = nil
                         default:
                             break
                         }

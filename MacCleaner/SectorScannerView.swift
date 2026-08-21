@@ -8,7 +8,15 @@ struct SectorScannerView: View {
     
     @State private var isPulsing = false
     @State private var showPurgeWarning = false
-    @FocusState private var focusedItemId: UUID?
+    enum FocusElement: Hashable {
+        case selectFolder
+        case scan
+        case gridItem(UUID)
+        case terminal
+        case execute
+    }
+    
+    @FocusState private var focusedElement: FocusElement?
     
     @EnvironmentObject var themeManager: ThemeManager
     var neonCyan: Color { themeManager.primary }
@@ -119,7 +127,8 @@ struct SectorScannerView: View {
                         Spacer()
                     }
                 } else {
-                    ScrollView {
+                    ScrollViewReader { proxy in
+                        ScrollView {
                         LazyVStack(spacing: 8) {
                             ForEach(viewModel.filteredItems) { item in
                                 Button(action: {
@@ -129,7 +138,7 @@ struct SectorScannerView: View {
                                     } else {
                                         viewModel.selection.insert(item.id)
                                     }
-                                    focusedItemId = item.id
+                                    focusedElement = .gridItem(item.id)
                                 }) {
                                     DataNodeView(
                                         item: item,
@@ -137,89 +146,150 @@ struct SectorScannerView: View {
                                         neonCyan: neonCyan,
                                         neonOrange: neonOrange
                                     )
-                                    .background(focusedItemId == item.id ? Color.white.opacity(0.15) : Color.clear)
-                                    .overlay(Rectangle().stroke(viewModel.selection.contains(item.id) ? neonOrange : (focusedItemId == item.id ? .white : neonCyan.opacity(0.3)), lineWidth: focusedItemId == item.id ? 3 : 1))
-                                    .shadow(color: focusedItemId == item.id ? .white.opacity(0.8) : .clear, radius: focusedItemId == item.id ? 8 : 0)
-                                    .scaleEffect(focusedItemId == item.id ? 1.03 : 1.0)
-                                    .animation(.spring(), value: focusedItemId)
+                                    .background(focusedElement == .gridItem(item.id) ? Color.white.opacity(0.15) : Color.clear)
+                                    .overlay(Rectangle().stroke(viewModel.selection.contains(item.id) ? neonOrange : (focusedElement == .gridItem(item.id) ? .white : neonCyan.opacity(0.3)), lineWidth: focusedElement == .gridItem(item.id) ? 3 : 1))
+                                    .shadow(color: focusedElement == .gridItem(item.id) ? .white.opacity(0.8) : .clear, radius: focusedElement == .gridItem(item.id) ? 8 : 0)
+                                    .scaleEffect(focusedElement == .gridItem(item.id) ? 1.03 : 1.0)
+                                    .animation(.spring(), value: focusedElement)
                                 }
                                 .buttonStyle(.plain)
-                                .focused($focusedItemId, equals: item.id)
+                                .focused($focusedElement, equals: .gridItem(item.id))
+                                .id(FocusElement.gridItem(item.id))
                             }
+                        }
                         }
                         .padding()
-                    }
-                    .onMoveCommand { direction in
-                        guard let currentFocus = focusedItemId,
-                              let currentIndex = viewModel.filteredItems.firstIndex(where: { $0.id == currentFocus }) else {
-                            if let first = viewModel.filteredItems.first {
-                                focusedItemId = first.id
-                            }
-                            return
-                        }
-                        
-                        switch direction {
-                        case .up:
-                            if currentIndex > 0 {
-                                focusedItemId = viewModel.filteredItems[currentIndex - 1].id
-                            }
-                        case .down:
-                            if currentIndex < viewModel.filteredItems.count - 1 {
-                                focusedItemId = viewModel.filteredItems[currentIndex + 1].id
-                            }
-                        case .left:
-                            focusLeftPanel = true
-                        default:
-                            break
-                        }
-                    }
-                    .onChange(of: focusRightPanel) { _, newValue in
-                        if newValue {
-                            focusRightPanel = false
-                            if focusedItemId == nil {
-                                focusedItemId = viewModel.filteredItems.first?.id
+                        .onChange(of: focusedElement) { _, newValue in
+                            if let newValue {
+                                withAnimation { proxy.scrollTo(newValue, anchor: .center) }
                             }
                         }
                     }
+
                 }
                 
                 // Footer / Control Panel
                 HStack(spacing: 20) {
-                    VortexButton(title: "SELECT DIRECTORIES", color: neonCyan) {
+                    VortexButton(title: "SELECT DIRECTORIES", color: neonCyan, isFocused: focusedElement == .selectFolder) {
+                        SoundManager.shared.playSound("Tink")
                         Task {
                             let urls = await openFolderPanel()
                             if !urls.isEmpty {
                                 viewModel.addFolders(urls)
                             }
                         }
+                        focusedElement = .selectFolder
                     }
+                    .focused($focusedElement, equals: .selectFolder)
                     
-                    VortexButton(title: "INITIATE SCAN", color: neonCyan) {
+                    VortexButton(title: "INITIATE SCAN", color: neonCyan, isFocused: focusedElement == .scan) {
                         SoundManager.shared.playSound("Hero")
                         Task {
                             await viewModel.startScan()
                         }
+                        focusedElement = .scan
                     }
+                    .focused($focusedElement, equals: .scan)
                     
                     Spacer()
                     
-                    VortexButton(title: "TERMINAL", color: neonCyan) {
+                    VortexButton(title: "TERMINAL", color: neonCyan, isFocused: focusedElement == .terminal) {
                         SoundManager.shared.playSound("Tink")
                         withAnimation { showLogs.toggle() }
+                        focusedElement = .terminal
                     }
+                    .focused($focusedElement, equals: .terminal)
                     
-                    VortexButton(title: "PURGE SELECTED", color: neonOrange) {
+                    VortexButton(title: "PURGE SELECTED", color: neonOrange, isFocused: focusedElement == .execute) {
                         SoundManager.shared.playSound("Basso")
                         withAnimation {
                             showPurgeWarning = true
                         }
+                        focusedElement = .execute
                     }
                     .disabled(viewModel.selection.isEmpty)
                     .opacity(viewModel.selection.isEmpty ? 0.3 : 1.0)
+                    .focused($focusedElement, equals: .execute)
                 }
                 .padding()
                 .background(Color.black.opacity(0.8))
                 .border(width: 1, edges: [.top], color: neonCyan)
+            }
+            .onMoveCommand { direction in
+                guard !viewModel.filteredItems.isEmpty else {
+                    if direction == .left { 
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    }
+                    return
+                }
+                let items = viewModel.filteredItems
+                
+                guard let currentFocus = focusedElement else {
+                    focusedElement = .selectFolder
+                    return
+                }
+                
+                switch currentFocus {
+                case .selectFolder:
+                    switch direction {
+                    case .right: focusedElement = .scan
+                    case .up: focusedElement = .gridItem(items.last!.id) // Go up to bottom of grid
+                    case .left:
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    default: break
+                    }
+                case .scan:
+                    switch direction {
+                    case .left: focusedElement = .selectFolder
+                    case .right: focusedElement = .terminal
+                    case .up: focusedElement = .gridItem(items.last!.id)
+                    default: break
+                    }
+                case .terminal:
+                    switch direction {
+                    case .up: focusedElement = .gridItem(items.last!.id)
+                    case .right: if !viewModel.selection.isEmpty { focusedElement = .execute }
+                    case .left: focusedElement = .scan
+                    default: break
+                    }
+                case .execute:
+                    switch direction {
+                    case .up: focusedElement = .gridItem(items.last!.id)
+                    case .left: focusedElement = .terminal
+                    default: break
+                    }
+                case .gridItem(let itemId):
+                    let currentIndex = items.firstIndex(where: { $0.id == itemId }) ?? 0
+                    switch direction {
+                    case .up:
+                        if currentIndex > 0 {
+                            focusedElement = .gridItem(items[currentIndex - 1].id)
+                        } // Top of grid hits ceiling
+                    case .down:
+                        if currentIndex < items.count - 1 {
+                            focusedElement = .gridItem(items[currentIndex + 1].id)
+                        } else {
+                            focusedElement = .terminal // Bottom of grid goes to footer
+                        }
+                    case .left:
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    case .right:
+                        break // List is 1 column
+                    default:
+                        break
+                    }
+                }
+            }
+            .onChange(of: focusRightPanel) { _, newValue in
+                if newValue {
+                    focusRightPanel = false
+                    if focusedElement == nil {
+                        focusedElement = .selectFolder
+                    }
+                }
             }
             
             // Dramatic Purge Sequence Overlay

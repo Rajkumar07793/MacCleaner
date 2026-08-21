@@ -4,7 +4,17 @@ struct DuplicateHunterView: View {
     @StateObject private var viewModel = DuplicateHunterViewModel()
     @State private var showWarning = false
     @State private var isPulsing = false
-    @FocusState private var focusedDuplicateId: URL?
+    
+    enum FocusElement: Hashable {
+        case selectTargets
+        case selectAll
+        case gridItem(URL)
+        case terminal
+        case execute
+    }
+    
+    @FocusState private var focusedElement: FocusElement?
+
     
     @Binding var focusRightPanel: Bool
     @Binding var focusLeftPanel: Bool
@@ -82,7 +92,8 @@ struct DuplicateHunterView: View {
                         Spacer()
                     }
                 } else {
-                    ScrollView {
+                    ScrollViewReader { proxy in
+                        ScrollView {
                         LazyVStack(spacing: 16) {
                             ForEach(viewModel.sortedGroups) { group in
                                 VStack(alignment: .leading, spacing: 0) {
@@ -107,7 +118,7 @@ struct DuplicateHunterView: View {
                                                 } else {
                                                     viewModel.selection.insert(url)
                                                 }
-                                                focusedDuplicateId = url
+                                                focusedElement = .gridItem(url)
                                             }) {
                                                 HStack {
                                                     Image(systemName: viewModel.selection.contains(url) ? "checkmark.square.fill" : "square")
@@ -129,14 +140,15 @@ struct DuplicateHunterView: View {
                                                 }
                                                 .padding(.horizontal, 8)
                                                 .padding(.vertical, 6)
-                                                .background(focusedDuplicateId == url ? Color.white.opacity(0.15) : Color.black.opacity(0.5))
-                                                .overlay(Rectangle().stroke(focusedDuplicateId == url ? .white : .clear, lineWidth: focusedDuplicateId == url ? 3 : 0))
-                                                .shadow(color: focusedDuplicateId == url ? .white.opacity(0.8) : .clear, radius: focusedDuplicateId == url ? 8 : 0)
-                                                .scaleEffect(focusedDuplicateId == url ? 1.03 : 1.0)
-                                                .animation(.spring(), value: focusedDuplicateId)
+                                                .background(focusedElement == .gridItem(url) ? Color.white.opacity(0.15) : Color.black.opacity(0.5))
+                                                .overlay(Rectangle().stroke(focusedElement == .gridItem(url) ? .white : .clear, lineWidth: focusedElement == .gridItem(url) ? 3 : 0))
+                                                .shadow(color: focusedElement == .gridItem(url) ? .white.opacity(0.8) : .clear, radius: focusedElement == .gridItem(url) ? 8 : 0)
+                                                .scaleEffect(focusedElement == .gridItem(url) ? 1.03 : 1.0)
+                                                .animation(.spring(), value: focusedElement)
                                             }
                                             .buttonStyle(.plain)
-                                            .focused($focusedDuplicateId, equals: url)
+                                            .focused($focusedElement, equals: .gridItem(url))
+                                            .id(FocusElement.gridItem(url))
                                         }
                                     }
                                     .padding(.bottom, 4)
@@ -145,46 +157,21 @@ struct DuplicateHunterView: View {
                                 }
                             }
                         }
+                        }
                         .padding()
-                    }
-                    .onMoveCommand { direction in
-                        let flatUrls = viewModel.sortedGroups.flatMap { $0.files }
-                        guard let currentFocus = focusedDuplicateId,
-                              let currentIndex = flatUrls.firstIndex(of: currentFocus) else {
-                            if let first = flatUrls.first {
-                                focusedDuplicateId = first
-                            }
-                            return
-                        }
-                        
-                        switch direction {
-                        case .up:
-                            if currentIndex > 0 {
-                                focusedDuplicateId = flatUrls[currentIndex - 1]
-                            }
-                        case .down:
-                            if currentIndex < flatUrls.count - 1 {
-                                focusedDuplicateId = flatUrls[currentIndex + 1]
-                            }
-                        case .left:
-                            focusLeftPanel = true
-                        default:
-                            break
-                        }
-                    }
-                    .onChange(of: focusRightPanel) { _, newValue in
-                        if newValue {
-                            focusRightPanel = false
-                            if focusedDuplicateId == nil {
-                                focusedDuplicateId = viewModel.sortedGroups.flatMap { $0.files }.first
+                        .onChange(of: focusedElement) { _, newValue in
+                            if let newValue {
+                                withAnimation { proxy.scrollTo(newValue, anchor: .center) }
                             }
                         }
                     }
+
                 }
                 
                 // Footer
                 HStack {
-                    VortexButton(title: "SELECT TARGETS", color: neonCyan) {
+                    VortexButton(title: "SELECT TARGETS", color: neonCyan, isFocused: focusedElement == .selectTargets) {
+                        SoundManager.shared.playSound("Tink")
                         Task {
                             let urls = await openFolderPanel()
                             if !urls.isEmpty {
@@ -192,16 +179,20 @@ struct DuplicateHunterView: View {
                                 await viewModel.scanForDuplicates()
                             }
                         }
+                        focusedElement = .selectTargets
                     }
+                    .focused($focusedElement, equals: .selectTargets)
                     
                     if !viewModel.duplicateGroups.isEmpty {
-                        VortexButton(title: "SMART SELECT", color: neonCyan) {
+                        VortexButton(title: "SMART SELECT", color: neonCyan, isFocused: focusedElement == .selectAll) {
                             SoundManager.shared.playSound("Tink")
                             withAnimation {
                                 viewModel.smartSelect()
                             }
+                            focusedElement = .selectAll
                         }
                         .padding(.leading, 10)
+                        .focused($focusedElement, equals: .selectAll)
                         
                         VortexButton(title: "DESELECT ALL", color: neonOrange) {
                             SoundManager.shared.playSound("Tink")
@@ -214,16 +205,90 @@ struct DuplicateHunterView: View {
                     
                     Spacer()
                     
-                    VortexButton(title: "PURGE SELECTED (\(viewModel.selection.count))", color: neonOrange) {
+                    VortexButton(title: "PURGE SELECTED (\(viewModel.selection.count))", color: neonOrange, isFocused: focusedElement == .execute) {
                         SoundManager.shared.playSound("Basso")
                         withAnimation { showWarning = true }
+                        focusedElement = .execute
                     }
                     .disabled(viewModel.selection.isEmpty)
                     .opacity(viewModel.selection.isEmpty ? 0.3 : 1.0)
+                    .focused($focusedElement, equals: .execute)
                 }
                 .padding()
                 .background(Color.black.opacity(0.8))
                 .border(width: 1, edges: [.top], color: neonCyan)
+            }
+            .onMoveCommand { direction in
+                let flatUrls = viewModel.sortedGroups.flatMap { $0.files }
+                guard !flatUrls.isEmpty else {
+                    if direction == .left { 
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    }
+                    return
+                }
+                
+                guard let currentFocus = focusedElement else {
+                    focusedElement = .selectTargets
+                    return
+                }
+                
+                switch currentFocus {
+                case .selectTargets:
+                    switch direction {
+                    case .right: focusedElement = .selectAll
+                    case .up: focusedElement = .gridItem(flatUrls.last!)
+                    case .left:
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    default: break
+                    }
+                case .selectAll:
+                    switch direction {
+                    case .left: focusedElement = .selectTargets
+                    case .right: focusedElement = .execute
+                    case .up: focusedElement = .gridItem(flatUrls.last!)
+                    default: break
+                    }
+                case .terminal:
+                    // We don't have a terminal button on this screen, but if we did
+                    break
+                case .execute:
+                    switch direction {
+                    case .up: focusedElement = .gridItem(flatUrls.last!)
+                    case .left: focusedElement = .selectAll
+                    default: break
+                    }
+                case .gridItem(let urlId):
+                    let currentIndex = flatUrls.firstIndex(of: urlId) ?? 0
+                    switch direction {
+                    case .up:
+                        if currentIndex > 0 {
+                            focusedElement = .gridItem(flatUrls[currentIndex - 1])
+                        }
+                    case .down:
+                        if currentIndex < flatUrls.count - 1 {
+                            focusedElement = .gridItem(flatUrls[currentIndex + 1])
+                        } else {
+                            focusedElement = .selectTargets
+                        }
+                    case .left:
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    case .right:
+                        break // List is 1 column
+                    default:
+                        break
+                    }
+                }
+            }
+            .onChange(of: focusRightPanel) { _, newValue in
+                if newValue {
+                    focusRightPanel = false
+                    if focusedElement == nil {
+                        focusedElement = .selectTargets
+                    }
+                }
             }
             
             if showWarning {

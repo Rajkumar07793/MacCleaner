@@ -17,7 +17,14 @@ struct ContentView: View {
     @State private var showLogs = false
     @State private var terminalHeight: CGFloat = 250
     @State private var isTerminalFullScreen = false
-    @FocusState private var focusedNavigation: NavigationTarget?
+    
+    enum SidebarFocus: Hashable {
+        case target(NavigationTarget)
+        case themePicker
+    }
+    
+    @FocusState private var focusedNavigation: SidebarFocus?
+
     
     @State private var focusRightPanel = false
     @State private var focusLeftPanel = false
@@ -48,7 +55,7 @@ struct ContentView: View {
                         Button(action: {
                             SoundManager.shared.playSound("Tink")
                             withAnimation { currentTarget = target }
-                            focusedNavigation = target
+                            focusedNavigation = .target(target)
                         }) {
                             HStack {
                                 Image(systemName: iconForTarget(target))
@@ -61,14 +68,14 @@ struct ContentView: View {
                             .foregroundColor(currentTarget == target ? .black : neonCyan)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 10)
-                            .background(currentTarget == target ? neonCyan : (focusedNavigation == target ? Color.white.opacity(0.15) : Color.clear))
-                            .overlay(Rectangle().stroke(currentTarget == target ? neonCyan : (focusedNavigation == target ? .white : neonCyan), lineWidth: focusedNavigation == target ? 3 : 1))
-                            .shadow(color: currentTarget == target ? neonCyan : (focusedNavigation == target ? .white.opacity(0.8) : .clear), radius: focusedNavigation == target ? 8 : 5)
-                            .scaleEffect(focusedNavigation == target ? 1.03 : 1.0)
+                            .background(currentTarget == target ? neonCyan : (focusedNavigation == .target(target) ? Color.white.opacity(0.15) : Color.clear))
+                            .overlay(Rectangle().stroke(currentTarget == target ? neonCyan : (focusedNavigation == .target(target) ? .white : neonCyan), lineWidth: focusedNavigation == .target(target) ? 3 : 1))
+                            .shadow(color: currentTarget == target ? neonCyan : (focusedNavigation == .target(target) ? .white.opacity(0.8) : .clear), radius: focusedNavigation == .target(target) ? 8 : 5)
+                            .scaleEffect(focusedNavigation == .target(target) ? 1.03 : 1.0)
                             .animation(.spring(), value: focusedNavigation)
                         }
                         .buttonStyle(.plain)
-                        .focused($focusedNavigation, equals: target)
+                        .focused($focusedNavigation, equals: .target(target))
                     }
                     
                     Spacer()
@@ -87,6 +94,10 @@ struct ContentView: View {
                         .pickerStyle(MenuPickerStyle())
                         .accentColor(neonCyan)
                         .frame(maxWidth: .infinity)
+                        .focused($focusedNavigation, equals: .themePicker)
+                        .background(focusedNavigation == .themePicker ? Color.white.opacity(0.15) : Color.clear)
+                        .overlay(Rectangle().stroke(focusedNavigation == .themePicker ? .white : Color.clear, lineWidth: focusedNavigation == .themePicker ? 2 : 0))
+                        .shadow(color: focusedNavigation == .themePicker ? .white.opacity(0.8) : .clear, radius: focusedNavigation == .themePicker ? 8 : 0)
                     }
                     .padding(.top, 20)
                     .padding(.bottom, 10)
@@ -94,7 +105,7 @@ struct ContentView: View {
                 .onChange(of: focusLeftPanel) { _, newValue in
                     if newValue {
                         focusLeftPanel = false
-                        focusedNavigation = currentTarget
+                        focusedNavigation = .target(currentTarget)
                     }
                 }
                 .padding(20)
@@ -103,27 +114,41 @@ struct ContentView: View {
                 .border(width: 1, edges: [.trailing], color: neonCyan)
                 .onMoveCommand { direction in
                     let targets = NavigationTarget.allCases
-                    guard let currentFocus = focusedNavigation,
-                          let currentIndex = targets.firstIndex(of: currentFocus) else {
-                        if let first = targets.first {
-                            focusedNavigation = first
-                        }
+                    guard let currentFocus = focusedNavigation else {
+                        focusedNavigation = .target(targets.first!)
                         return
                     }
                     
-                    switch direction {
-                    case .up:
-                        if currentIndex > 0 {
-                            focusedNavigation = targets[currentIndex - 1]
+                    switch currentFocus {
+                    case .target(let target):
+                        let currentIndex = targets.firstIndex(of: target) ?? 0
+                        switch direction {
+                        case .up:
+                            if currentIndex > 0 {
+                                focusedNavigation = .target(targets[currentIndex - 1])
+                            }
+                        case .down:
+                            if currentIndex < targets.count - 1 {
+                                focusedNavigation = .target(targets[currentIndex + 1])
+                            } else {
+                                focusedNavigation = .themePicker
+                            }
+                        case .right:
+                            focusedNavigation = nil
+                            focusRightPanel = true
+                        default:
+                            break
                         }
-                    case .down:
-                        if currentIndex < targets.count - 1 {
-                            focusedNavigation = targets[currentIndex + 1]
+                    case .themePicker:
+                        switch direction {
+                        case .up:
+                            focusedNavigation = .target(targets.last!)
+                        case .right:
+                            focusedNavigation = nil
+                            focusRightPanel = true
+                        default:
+                            break
                         }
-                    case .right:
-                        focusRightPanel = true
-                    default:
-                        break
                     }
                 }
                 
@@ -210,7 +235,7 @@ struct ContentView: View {
         }
         .onAppear {
             if focusedNavigation == nil && !focusRightPanel {
-                focusedNavigation = .dashboard
+                focusedNavigation = .target(.dashboard)
             }
         }
     }

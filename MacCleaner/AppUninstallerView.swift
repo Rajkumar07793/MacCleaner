@@ -4,7 +4,15 @@ struct AppUninstallerView: View {
     @StateObject private var viewModel = AppUninstallerViewModel()
     @State private var showWarning = false
     @State private var isPulsing = false
-    @FocusState private var focusedAppId: UUID?
+    enum FocusElement: Hashable {
+        case rescan
+        case selectAll
+        case deselectAll
+        case gridItem(UUID)
+        case execute
+    }
+    
+    @FocusState private var focusedElement: FocusElement?
     
     @Binding var focusRightPanel: Bool
     @Binding var focusLeftPanel: Bool
@@ -64,7 +72,8 @@ struct AppUninstallerView: View {
                         Spacer()
                     }
                 } else {
-                    ScrollView {
+                    ScrollViewReader { proxy in
+                        ScrollView {
                         LazyVStack(spacing: 8) {
                             ForEach(viewModel.sortedApps) { app in
                                 Button(action: {
@@ -74,7 +83,7 @@ struct AppUninstallerView: View {
                                     } else {
                                         viewModel.selection.insert(app.id)
                                     }
-                                    focusedAppId = app.id
+                                    focusedElement = .gridItem(app.id)
                                 }) {
                                     HStack {
                                         Image(systemName: viewModel.selection.contains(app.id) ? "checkmark.square.fill" : "square")
@@ -105,84 +114,141 @@ struct AppUninstallerView: View {
                                             .frame(width: 80, alignment: .trailing)
                                     }
                                     .padding()
-                                    .background(focusedAppId == app.id ? Color.white.opacity(0.15) : Color.black.opacity(0.5))
-                                    .overlay(Rectangle().stroke(viewModel.selection.contains(app.id) ? neonOrange : (focusedAppId == app.id ? .white : neonCyan.opacity(0.3)), lineWidth: focusedAppId == app.id ? 3 : 1))
-                                    .shadow(color: focusedAppId == app.id ? .white.opacity(0.8) : .clear, radius: focusedAppId == app.id ? 8 : 0)
-                                    .scaleEffect(focusedAppId == app.id ? 1.03 : 1.0)
-                                    .animation(.spring(), value: focusedAppId)
+                                    .background(focusedElement == .gridItem(app.id) ? Color.white.opacity(0.15) : Color.black.opacity(0.5))
+                                    .overlay(Rectangle().stroke(viewModel.selection.contains(app.id) ? neonOrange : (focusedElement == .gridItem(app.id) ? .white : neonCyan.opacity(0.3)), lineWidth: focusedElement == .gridItem(app.id) ? 3 : 1))
+                                    .shadow(color: focusedElement == .gridItem(app.id) ? .white.opacity(0.8) : .clear, radius: focusedElement == .gridItem(app.id) ? 8 : 0)
+                                    .scaleEffect(focusedElement == .gridItem(app.id) ? 1.03 : 1.0)
+                                    .animation(.spring(), value: focusedElement)
                                 }
                                 .buttonStyle(.plain)
-                                .focused($focusedAppId, equals: app.id)
+                                .focused($focusedElement, equals: .gridItem(app.id))
+                                .id(FocusElement.gridItem(app.id))
                             }
+                        }
                         }
                         .padding()
-                    }
-                    .onMoveCommand { direction in
-                        guard let currentFocus = focusedAppId,
-                              let currentIndex = viewModel.sortedApps.firstIndex(where: { $0.id == currentFocus }) else {
-                            if let first = viewModel.sortedApps.first {
-                                focusedAppId = first.id
-                            }
-                            return
-                        }
-                        
-                        switch direction {
-                        case .up:
-                            if currentIndex > 0 {
-                                focusedAppId = viewModel.sortedApps[currentIndex - 1].id
-                            }
-                        case .down:
-                            if currentIndex < viewModel.sortedApps.count - 1 {
-                                focusedAppId = viewModel.sortedApps[currentIndex + 1].id
-                            }
-                        case .left:
-                            focusLeftPanel = true
-                        default:
-                            break
-                        }
-                    }
-                    .onChange(of: focusRightPanel) { _, newValue in
-                        if newValue {
-                            focusRightPanel = false
-                            if focusedAppId == nil {
-                                focusedAppId = viewModel.sortedApps.first?.id
+                        .onChange(of: focusedElement) { _, newValue in
+                            if let newValue {
+                                withAnimation { proxy.scrollTo(newValue, anchor: .center) }
                             }
                         }
                     }
+
                 }
                 
                 // Footer
                 HStack {
-                    VortexButton(title: "RESCAN", color: neonCyan) {
+                    VortexButton(title: "RESCAN", color: neonCyan, isFocused: focusedElement == .rescan) {
                         Task { await viewModel.scanApps() }
+                        focusedElement = .rescan
                     }
+                    .focused($focusedElement, equals: .rescan)
                     
                     if !viewModel.apps.isEmpty {
-                        VortexButton(title: "SELECT ALL", color: neonCyan) {
+                        VortexButton(title: "SELECT ALL", color: neonCyan, isFocused: focusedElement == .selectAll) {
                             SoundManager.shared.playSound("Tink")
                             withAnimation { viewModel.selection = Set(viewModel.apps.map { $0.id }) }
+                            focusedElement = .selectAll
                         }
                         .padding(.leading, 10)
+                        .focused($focusedElement, equals: .selectAll)
                         
-                        VortexButton(title: "DESELECT ALL", color: neonOrange) {
+                        VortexButton(title: "DESELECT ALL", color: neonOrange, isFocused: focusedElement == .deselectAll) {
                             SoundManager.shared.playSound("Tink")
                             withAnimation { viewModel.selection.removeAll() }
+                            focusedElement = .deselectAll
                         }
                         .padding(.leading, 10)
+                        .focused($focusedElement, equals: .deselectAll)
                     }
                     
                     Spacer()
                     
-                    VortexButton(title: "UNINSTALL SELECTED", color: neonOrange) {
+                    VortexButton(title: "UNINSTALL SELECTED", color: neonOrange, isFocused: focusedElement == .execute) {
                         SoundManager.shared.playSound("Basso")
                         withAnimation { showWarning = true }
+                        focusedElement = .execute
                     }
                     .disabled(viewModel.selection.isEmpty)
                     .opacity(viewModel.selection.isEmpty ? 0.3 : 1.0)
+                    .focused($focusedElement, equals: .execute)
                 }
                 .padding()
                 .background(Color.black.opacity(0.8))
                 .border(width: 1, edges: [.top], color: neonCyan)
+            }
+            .onMoveCommand { direction in
+                guard !viewModel.sortedApps.isEmpty else {
+                    if direction == .left { 
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    }
+                    return
+                }
+                
+                guard let currentFocus = focusedElement else {
+                    focusedElement = .rescan
+                    return
+                }
+                
+                switch currentFocus {
+                case .rescan:
+                    switch direction {
+                    case .right: focusedElement = viewModel.apps.isEmpty ? .execute : .selectAll
+                    case .up: focusedElement = .gridItem(viewModel.sortedApps.last!.id)
+                    case .left:
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    default: break
+                    }
+                case .selectAll:
+                    switch direction {
+                    case .left: focusedElement = .rescan
+                    case .right: focusedElement = .deselectAll
+                    case .up: focusedElement = .gridItem(viewModel.sortedApps.last!.id)
+                    default: break
+                    }
+                case .deselectAll:
+                    switch direction {
+                    case .left: focusedElement = .selectAll
+                    case .right: focusedElement = .execute
+                    case .up: focusedElement = .gridItem(viewModel.sortedApps.last!.id)
+                    default: break
+                    }
+                case .execute:
+                    switch direction {
+                    case .left: focusedElement = viewModel.apps.isEmpty ? .rescan : .deselectAll
+                    case .up: focusedElement = .gridItem(viewModel.sortedApps.last!.id)
+                    default: break
+                    }
+                case .gridItem(let appId):
+                    let currentIndex = viewModel.sortedApps.firstIndex(where: { $0.id == appId }) ?? 0
+                    switch direction {
+                    case .up:
+                        if currentIndex > 0 {
+                            focusedElement = .gridItem(viewModel.sortedApps[currentIndex - 1].id)
+                        }
+                    case .down:
+                        if currentIndex < viewModel.sortedApps.count - 1 {
+                            focusedElement = .gridItem(viewModel.sortedApps[currentIndex + 1].id)
+                        } else {
+                            focusedElement = .rescan
+                        }
+                    case .left:
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    default:
+                        break
+                    }
+                }
+            }
+            .onChange(of: focusRightPanel) { _, newValue in
+                if newValue {
+                    focusRightPanel = false
+                    if focusedElement == nil {
+                        focusedElement = .rescan
+                    }
+                }
             }
             
             if showWarning {

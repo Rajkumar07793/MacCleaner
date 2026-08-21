@@ -23,6 +23,7 @@ struct GridBackground: Shape {
 struct VortexButton: View {
     let title: String
     let color: Color
+    var isFocused: Bool = false
     let action: () -> Void
     
     var body: some View {
@@ -32,9 +33,11 @@ struct VortexButton: View {
                 .foregroundColor(color)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 10)
-                .background(Color.black)
-                .overlay(Rectangle().stroke(color, lineWidth: 2))
-                .shadow(color: color.opacity(0.5), radius: 5)
+                .background(isFocused ? Color.white.opacity(0.15) : Color.black)
+                .overlay(Rectangle().stroke(isFocused ? .white : color, lineWidth: isFocused ? 3 : 2))
+                .shadow(color: isFocused ? .white.opacity(0.8) : color.opacity(0.5), radius: isFocused ? 8 : 5)
+                .scaleEffect(isFocused ? 1.05 : 1.0)
+                .animation(.spring(), value: isFocused)
         }
         .buttonStyle(.plain)
     }

@@ -8,7 +8,15 @@ struct SystemPurgeView: View {
     
     @State private var showSystemPurgeWarning = false
     @State private var selectedSystemPurges: Set<DashboardViewModel.PurgeProtocol> = []
-    @FocusState private var focusedPurge: DashboardViewModel.PurgeProtocol?
+    @State private var availableWidth: CGFloat = 800
+    enum FocusElement: Hashable {
+        case selectAll
+        case gridItem(DashboardViewModel.PurgeProtocol)
+        case terminal
+        case execute
+    }
+    
+    @FocusState private var focusedElement: FocusElement?
     
     @EnvironmentObject var themeManager: ThemeManager
     var neonCyan: Color { themeManager.primary }
@@ -31,127 +39,169 @@ struct SystemPurgeView: View {
                         } else {
                             selectedSystemPurges = Set(DashboardViewModel.PurgeProtocol.allCases)
                         }
+                        focusedElement = .selectAll
                     }) {
                         Text(selectedSystemPurges.count == DashboardViewModel.PurgeProtocol.allCases.count ? "DESELECT ALL" : "SELECT ALL")
                             .font(.system(size: 12, weight: .bold, design: .monospaced))
                             .foregroundColor(neonCyan)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Color.black.opacity(0.5))
-                            .overlay(Rectangle().stroke(neonCyan, lineWidth: 1))
+                            .background(focusedElement == .selectAll ? Color.white.opacity(0.15) : Color.black.opacity(0.5))
+                            .overlay(Rectangle().stroke(focusedElement == .selectAll ? .white : neonCyan, lineWidth: focusedElement == .selectAll ? 2 : 1))
+                            .shadow(color: focusedElement == .selectAll ? .white.opacity(0.8) : .clear, radius: focusedElement == .selectAll ? 8 : 0)
+                            .scaleEffect(focusedElement == .selectAll ? 1.05 : 1.0)
+                            .animation(.spring(), value: focusedElement)
                     }
                     .buttonStyle(.plain)
+                    .focused($focusedElement, equals: .selectAll)
                 }
                 .padding()
                 
                 GeometryReader { geometry in
-                    ScrollView {
+                    ScrollViewReader { proxy in
+                        ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 20)], spacing: 20) {
                             ForEach(DashboardViewModel.PurgeProtocol.allCases, id: \.self) { purge in
                                 Button(action: {
-                                SoundManager.shared.playSound("Hero")
-                                if selectedSystemPurges.contains(purge) {
-                                    selectedSystemPurges.remove(purge)
-                                } else {
-                                    selectedSystemPurges.insert(purge)
+                                    SoundManager.shared.playSound("Hero")
+                                    if selectedSystemPurges.contains(purge) {
+                                        selectedSystemPurges.remove(purge)
+                                    } else {
+                                        selectedSystemPurges.insert(purge)
+                                    }
+                                    focusedElement = .gridItem(purge)
+                                }) {
+                                    VStack(spacing: 12) {
+                                        Image(systemName: iconForPurge(purge))
+                                            .font(.system(size: 30))
+                                            .foregroundColor(neonOrange)
+                                        
+                                        Text(purge.rawValue)
+                                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                            .foregroundColor(neonCyan)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 30)
+                                    .background(selectedSystemPurges.contains(purge) ? neonCyan.opacity(0.2) : (focusedElement == .gridItem(purge) ? Color.white.opacity(0.15) : Color.black.opacity(0.5)))
+                                    .overlay(Rectangle().stroke(selectedSystemPurges.contains(purge) ? neonOrange : (focusedElement == .gridItem(purge) ? .white : neonCyan), lineWidth: focusedElement == .gridItem(purge) ? 3 : 1))
+                                    .shadow(color: focusedElement == .gridItem(purge) ? .white.opacity(0.8) : neonOrange.opacity(0.3), radius: focusedElement == .gridItem(purge) ? 12 : 10)
+                                    .scaleEffect(focusedElement == .gridItem(purge) ? 1.05 : 1.0)
+                                    .animation(.spring(), value: focusedElement)
                                 }
-                                focusedPurge = purge
-                            }) {
-                                VStack(spacing: 12) {
-                                    Image(systemName: iconForPurge(purge))
-                                        .font(.system(size: 30))
-                                        .foregroundColor(neonOrange)
-                                    
-                                    Text(purge.rawValue)
-                                        .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                        .foregroundColor(neonCyan)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 30)
-                                .background(selectedSystemPurges.contains(purge) ? neonCyan.opacity(0.2) : (focusedPurge == purge ? Color.white.opacity(0.15) : Color.black.opacity(0.5)))
-                                .overlay(Rectangle().stroke(selectedSystemPurges.contains(purge) ? neonOrange : (focusedPurge == purge ? .white : neonCyan), lineWidth: focusedPurge == purge ? 3 : 1))
-                                .shadow(color: focusedPurge == purge ? .white.opacity(0.8) : neonOrange.opacity(0.3), radius: focusedPurge == purge ? 12 : 10)
-                                .scaleEffect(focusedPurge == purge ? 1.05 : 1.0)
-                                .animation(.spring(), value: focusedPurge)
+                                .buttonStyle(.plain)
+                                .focused($focusedElement, equals: .gridItem(purge))
+                                .id(FocusElement.gridItem(purge))
                             }
-                            .buttonStyle(.plain)
-                            .focused($focusedPurge, equals: purge)
+                        }
                         }
                         .padding(.horizontal, 40)
-                    }
-                    .onMoveCommand { direction in
-                        let purges = DashboardViewModel.PurgeProtocol.allCases
-                        guard let currentFocus = focusedPurge,
-                              let currentIndex = purges.firstIndex(of: currentFocus) else {
-                            if let first = purges.first {
-                                focusedPurge = first
-                            }
-                            return
-                        }
-                        
-                        // Calculate number of columns based on GeometryReader width
-                        // Padding is 80 total (40 horizontal), item minimum is 250, spacing is 20
-                        let availableWidth = geometry.size.width - 80
-                        let columnCount = max(1, Int((availableWidth + 20) / 270))
-                        
-                        switch direction {
-                        case .up:
-                            if currentIndex >= columnCount {
-                                focusedPurge = purges[currentIndex - columnCount]
-                            } else {
-                                focusedPurge = purges[0]
-                            }
-                        case .down:
-                            if currentIndex + columnCount < purges.count {
-                                focusedPurge = purges[currentIndex + columnCount]
-                            } else {
-                                focusedPurge = purges.last!
-                            }
-                        case .left:
-                            if currentIndex > 0 {
-                                focusedPurge = purges[currentIndex - 1]
-                            } else {
-                                focusLeftPanel = true
-                            }
-                        case .right:
-                            if currentIndex < purges.count - 1 {
-                                focusedPurge = purges[currentIndex + 1]
-                            }
-                        default:
-                            break
-                        }
-                    }
-                    .onChange(of: focusRightPanel) { _, newValue in
-                        if newValue {
-                            focusRightPanel = false
-                            if focusedPurge == nil {
-                                focusedPurge = DashboardViewModel.PurgeProtocol.allCases.first
+                        .onChange(of: focusedElement) { _, newValue in
+                            if let newValue {
+                                withAnimation { proxy.scrollTo(newValue, anchor: .center) }
                             }
                         }
                     }
-                }
+                    .onAppear { availableWidth = geometry.size.width }
+                    .onChange(of: geometry.size.width) { _, w in availableWidth = w }
                 }
                 
                 Spacer()
                 
                 HStack {
-                    VortexButton(title: "TERMINAL", color: neonCyan) {
+                    VortexButton(title: "TERMINAL", color: neonCyan, isFocused: focusedElement == .terminal) {
                         SoundManager.shared.playSound("Tink")
                         withAnimation { showLogs.toggle() }
+                        focusedElement = .terminal
                     }
+                    .focused($focusedElement, equals: .terminal)
                     Spacer()
                     if !selectedSystemPurges.isEmpty {
-                        VortexButton(title: "EXECUTE SELECTED (\(selectedSystemPurges.count))", color: .red) {
+                        VortexButton(title: "EXECUTE SELECTED (\(selectedSystemPurges.count))", color: .red, isFocused: focusedElement == .execute) {
                             SoundManager.shared.playSound("Hero")
                             withAnimation {
                                 showSystemPurgeWarning = true
                             }
+                            focusedElement = .execute
                         }
+                        .focused($focusedElement, equals: .execute)
                     }
                 }
                 .padding()
                 .background(Color.black.opacity(0.8))
                 .border(width: 1, edges: [.top], color: neonCyan)
+            }
+            .onMoveCommand { direction in
+                let purges = DashboardViewModel.PurgeProtocol.allCases
+                let contentWidth = availableWidth - 80
+                let columnCount = max(1, Int((contentWidth + 20) / 270))
+                
+                guard let currentFocus = focusedElement else {
+                    focusedElement = .gridItem(purges.first!)
+                    return
+                }
+                
+                switch currentFocus {
+                case .selectAll:
+                    switch direction {
+                    case .down: focusedElement = .gridItem(purges.first!)
+                    case .left:
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    default: break
+                    }
+                case .terminal:
+                    switch direction {
+                    case .up: focusedElement = .gridItem(purges.last!)
+                    case .right: if !selectedSystemPurges.isEmpty { focusedElement = .execute }
+                    case .left:
+                        focusLeftPanel = true
+                        focusedElement = nil
+                    default: break
+                    }
+                case .execute:
+                    switch direction {
+                    case .up: focusedElement = .gridItem(purges.last!)
+                    case .left: focusedElement = .terminal
+                    default: break
+                    }
+                case .gridItem(let purge):
+                    let currentIndex = purges.firstIndex(of: purge) ?? 0
+                    switch direction {
+                    case .up:
+                        if currentIndex >= columnCount {
+                            focusedElement = .gridItem(purges[currentIndex - columnCount])
+                        } else {
+                            focusedElement = .selectAll
+                        }
+                    case .down:
+                        if currentIndex + columnCount < purges.count {
+                            focusedElement = .gridItem(purges[currentIndex + columnCount])
+                        } else {
+                            focusedElement = .terminal
+                        }
+                    case .left:
+                        if currentIndex > 0 {
+                            focusedElement = .gridItem(purges[currentIndex - 1])
+                        } else {
+                            focusLeftPanel = true
+                            focusedElement = nil
+                        }
+                    case .right:
+                        if currentIndex < purges.count - 1 {
+                            focusedElement = .gridItem(purges[currentIndex + 1])
+                        }
+                    default:
+                        break
+                    }
+                }
+            }
+            .onChange(of: focusRightPanel) { _, newValue in
+                if newValue {
+                    focusRightPanel = false
+                    if focusedElement == nil {
+                        focusedElement = .gridItem(DashboardViewModel.PurgeProtocol.allCases.first!)
+                    }
+                }
             }
             
             if showSystemPurgeWarning && !selectedSystemPurges.isEmpty {

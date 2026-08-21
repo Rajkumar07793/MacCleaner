@@ -17,6 +17,10 @@ struct ContentView: View {
     @State private var showLogs = false
     @State private var terminalHeight: CGFloat = 250
     @State private var isTerminalFullScreen = false
+    @FocusState private var focusedNavigation: NavigationTarget?
+    
+    @State private var focusRightPanel = false
+    @State private var focusLeftPanel = false
     
     // Theme colors
     var neonCyan: Color { themeManager.primary }
@@ -42,8 +46,9 @@ struct ContentView: View {
                     
                     ForEach(NavigationTarget.allCases, id: \.self) { target in
                         Button(action: {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             withAnimation { currentTarget = target }
+                            focusedNavigation = target
                         }) {
                             HStack {
                                 Image(systemName: iconForTarget(target))
@@ -56,11 +61,14 @@ struct ContentView: View {
                             .foregroundColor(currentTarget == target ? .black : neonCyan)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 10)
-                            .background(currentTarget == target ? neonCyan : Color.clear)
-                            .overlay(Rectangle().stroke(neonCyan, lineWidth: 1))
-                            .shadow(color: currentTarget == target ? neonCyan : .clear, radius: 5)
+                            .background(currentTarget == target ? neonCyan : (focusedNavigation == target ? Color.white.opacity(0.15) : Color.clear))
+                            .overlay(Rectangle().stroke(currentTarget == target ? neonCyan : (focusedNavigation == target ? .white : neonCyan), lineWidth: focusedNavigation == target ? 3 : 1))
+                            .shadow(color: currentTarget == target ? neonCyan : (focusedNavigation == target ? .white.opacity(0.8) : .clear), radius: focusedNavigation == target ? 8 : 5)
+                            .scaleEffect(focusedNavigation == target ? 1.03 : 1.0)
+                            .animation(.spring(), value: focusedNavigation)
                         }
                         .buttonStyle(.plain)
+                        .focused($focusedNavigation, equals: target)
                     }
                     
                     Spacer()
@@ -83,10 +91,41 @@ struct ContentView: View {
                     .padding(.top, 20)
                     .padding(.bottom, 10)
                 }
+                .onChange(of: focusLeftPanel) { _, newValue in
+                    if newValue {
+                        focusLeftPanel = false
+                        focusedNavigation = currentTarget
+                    }
+                }
                 .padding(20)
                 .frame(width: 250)
                 .background(Color.black.opacity(0.6))
                 .border(width: 1, edges: [.trailing], color: neonCyan)
+                .onMoveCommand { direction in
+                    let targets = NavigationTarget.allCases
+                    guard let currentFocus = focusedNavigation,
+                          let currentIndex = targets.firstIndex(of: currentFocus) else {
+                        if let first = targets.first {
+                            focusedNavigation = first
+                        }
+                        return
+                    }
+                    
+                    switch direction {
+                    case .up:
+                        if currentIndex > 0 {
+                            focusedNavigation = targets[currentIndex - 1]
+                        }
+                    case .down:
+                        if currentIndex < targets.count - 1 {
+                            focusedNavigation = targets[currentIndex + 1]
+                        }
+                    case .right:
+                        focusRightPanel = true
+                    default:
+                        break
+                    }
+                }
                 
                 // Main Content Area
                 VStack(spacing: 0) {
@@ -133,15 +172,15 @@ struct ContentView: View {
                         case .dashboard:
                             DashboardOverviewView(viewModel: viewModel, currentTarget: $currentTarget)
                         case .scanner:
-                            SectorScannerView(viewModel: viewModel, showLogs: $showLogs)
+                            SectorScannerView(viewModel: viewModel, showLogs: $showLogs, focusRightPanel: $focusRightPanel, focusLeftPanel: $focusLeftPanel)
                         case .forgotten:
-                            ForgottenSectorsView()
+                            ForgottenSectorsView(focusRightPanel: $focusRightPanel, focusLeftPanel: $focusLeftPanel)
                         case .duplicates:
-                            DuplicateHunterView()
+                            DuplicateHunterView(focusRightPanel: $focusRightPanel, focusLeftPanel: $focusLeftPanel)
                         case .uninstaller:
-                            AppUninstallerView()
+                            AppUninstallerView(focusRightPanel: $focusRightPanel, focusLeftPanel: $focusLeftPanel)
                         case .systemPurge:
-                            SystemPurgeView(viewModel: viewModel, showLogs: $showLogs)
+                            SystemPurgeView(viewModel: viewModel, showLogs: $showLogs, focusRightPanel: $focusRightPanel, focusLeftPanel: $focusLeftPanel)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -168,6 +207,11 @@ struct ContentView: View {
             Button("ACKNOWLEDGE", role: .cancel) { }
         } message: {
             Text(viewModel.errorMessage ?? "")
+        }
+        .onAppear {
+            if focusedNavigation == nil && !focusRightPanel {
+                focusedNavigation = .dashboard
+            }
         }
     }
     

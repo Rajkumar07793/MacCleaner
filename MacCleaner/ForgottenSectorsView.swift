@@ -4,6 +4,10 @@ struct ForgottenSectorsView: View {
     @StateObject private var viewModel = ForgottenSectorsViewModel()
     @State private var showWarning = false
     @State private var isPulsing = false
+    @FocusState private var focusedSectorId: UUID?
+    
+    @Binding var focusRightPanel: Bool
+    @Binding var focusLeftPanel: Bool
     
     @EnvironmentObject var themeManager: ThemeManager
     var neonCyan: Color { themeManager.primary }
@@ -70,7 +74,7 @@ struct ForgottenSectorsView: View {
                         Menu {
                             ForEach([1, 3, 6, 12, 24], id: \.self) { months in
                                 Button("\(months) MONTHS") {
-                                    NSSound(named: NSSound.Name("Tink"))?.play()
+                                    SoundManager.shared.playSound("Tink")
                                     viewModel.olderThanMonths = months
                                     Task { await viewModel.scanForForgottenSectors() }
                                 }
@@ -92,7 +96,7 @@ struct ForgottenSectorsView: View {
                         Menu {
                             ForEach(ForgottenSectorsViewModel.SortType.allCases, id: \.self) { sort in
                                 Button(sort.rawValue) {
-                                    NSSound(named: NSSound.Name("Tink"))?.play()
+                                    SoundManager.shared.playSound("Tink")
                                     withAnimation { viewModel.currentSort = sort }
                                 }
                             }
@@ -146,22 +150,64 @@ struct ForgottenSectorsView: View {
                     ScrollView {
                         LazyVStack(spacing: 8) {
                             ForEach(viewModel.sortedFiles) { file in
-                                ForgottenFileRow(
-                                    file: file,
-                                    isSelected: viewModel.selection.contains(file.id),
-                                    neonOrange: neonOrange,
-                                    neonCyan: neonCyan
-                                ) {
-                                    NSSound(named: NSSound.Name("Pop"))?.play()
+                                Button(action: {
+                                    SoundManager.shared.playSound("Pop")
                                     if viewModel.selection.contains(file.id) {
                                         viewModel.selection.remove(file.id)
                                     } else {
                                         viewModel.selection.insert(file.id)
                                     }
+                                    focusedSectorId = file.id
+                                }) {
+                                    ForgottenFileRow(
+                                        file: file,
+                                        isSelected: viewModel.selection.contains(file.id),
+                                        neonOrange: neonOrange,
+                                        neonCyan: neonCyan
+                                    )
+                                    .overlay(Rectangle().fill(focusedSectorId == file.id ? Color.white.opacity(0.15) : Color.clear))
+                                    .overlay(Rectangle().stroke(viewModel.selection.contains(file.id) ? neonOrange : (focusedSectorId == file.id ? .white : neonCyan.opacity(0.3)), lineWidth: focusedSectorId == file.id ? 3 : 1))
+                                    .shadow(color: focusedSectorId == file.id ? .white.opacity(0.8) : .clear, radius: focusedSectorId == file.id ? 8 : 0)
+                                    .scaleEffect(focusedSectorId == file.id ? 1.03 : 1.0)
+                                    .animation(.spring(), value: focusedSectorId)
                                 }
+                                .buttonStyle(.plain)
+                                .focused($focusedSectorId, equals: file.id)
                             }
                         }
                         .padding()
+                    }
+                    .onMoveCommand { direction in
+                        guard let currentFocus = focusedSectorId,
+                              let currentIndex = viewModel.sortedFiles.firstIndex(where: { $0.id == currentFocus }) else {
+                            if let first = viewModel.sortedFiles.first {
+                                focusedSectorId = first.id
+                            }
+                            return
+                        }
+                        
+                        switch direction {
+                        case .up:
+                            if currentIndex > 0 {
+                                focusedSectorId = viewModel.sortedFiles[currentIndex - 1].id
+                            }
+                        case .down:
+                            if currentIndex < viewModel.sortedFiles.count - 1 {
+                                focusedSectorId = viewModel.sortedFiles[currentIndex + 1].id
+                            }
+                        case .left:
+                            focusLeftPanel = true
+                        default:
+                            break
+                        }
+                    }
+                    .onChange(of: focusRightPanel) { _, newValue in
+                        if newValue {
+                            focusRightPanel = false
+                            if focusedSectorId == nil {
+                                focusedSectorId = viewModel.sortedFiles.first?.id
+                            }
+                        }
                     }
                 }
                 
@@ -179,13 +225,13 @@ struct ForgottenSectorsView: View {
                     
                     if !viewModel.forgottenFiles.isEmpty {
                         VortexButton(title: "SELECT ALL", color: neonCyan) {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             withAnimation { viewModel.selection = Set(viewModel.forgottenFiles.map { $0.id }) }
                         }
                         .padding(.leading, 10)
                         
                         VortexButton(title: "DESELECT ALL", color: neonOrange) {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             withAnimation { viewModel.selection.removeAll() }
                         }
                         .padding(.leading, 10)
@@ -194,7 +240,7 @@ struct ForgottenSectorsView: View {
                     Spacer()
                     
                     VortexButton(title: "PURGE SELECTED", color: neonOrange) {
-                        NSSound(named: NSSound.Name("Basso"))?.play()
+                        SoundManager.shared.playSound("Basso")
                         withAnimation { showWarning = true }
                     }
                     .disabled(viewModel.selection.isEmpty)
@@ -276,7 +322,6 @@ struct ForgottenFileRow: View {
     let isSelected: Bool
     let neonOrange: Color
     let neonCyan: Color
-    let action: () -> Void
     
     var body: some View {
         HStack {
@@ -311,6 +356,5 @@ struct ForgottenFileRow: View {
         .padding()
         .background(Color.black.opacity(0.5))
         .overlay(Rectangle().stroke(isSelected ? neonOrange : neonCyan.opacity(0.3), lineWidth: 1))
-        .onTapGesture(perform: action)
     }
 }

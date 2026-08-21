@@ -158,7 +158,7 @@ struct ActionCard: View {
                 .foregroundColor(.white)
             
             Button(action: {
-                NSSound(named: NSSound.Name("Hero"))?.play()
+                SoundManager.shared.playSound("Hero")
                 action()
             }) {
                 Text(buttonText)

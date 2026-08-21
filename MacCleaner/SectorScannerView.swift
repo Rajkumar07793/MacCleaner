@@ -3,9 +3,12 @@ import SwiftUI
 struct SectorScannerView: View {
     @ObservedObject var viewModel: DashboardViewModel
     @Binding var showLogs: Bool
+    @Binding var focusRightPanel: Bool
+    @Binding var focusLeftPanel: Bool
     
     @State private var isPulsing = false
     @State private var showPurgeWarning = false
+    @FocusState private var focusedItemId: UUID?
     
     @EnvironmentObject var themeManager: ThemeManager
     var neonCyan: Color { themeManager.primary }
@@ -18,7 +21,7 @@ struct SectorScannerView: View {
                 HStack {
                     ForEach(DashboardViewModel.FilterType.allCases, id: \.self) { filter in
                         Button(action: {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             withAnimation { viewModel.currentFilter = filter }
                         }) {
                             Text(filter.rawValue)
@@ -43,7 +46,7 @@ struct SectorScannerView: View {
                     Menu {
                         ForEach(DashboardViewModel.SortType.allCases, id: \.self) { sort in
                             Button(sort.rawValue) {
-                                NSSound(named: NSSound.Name("Tink"))?.play()
+                                SoundManager.shared.playSound("Tink")
                                 withAnimation { viewModel.currentSort = sort }
                             }
                         }
@@ -71,7 +74,7 @@ struct SectorScannerView: View {
                     
                     if !viewModel.filteredItems.isEmpty {
                         Button("SELECT ALL") {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             let ids = viewModel.filteredItems.map { $0.id }
                             viewModel.selection.formUnion(ids)
                         }
@@ -82,7 +85,7 @@ struct SectorScannerView: View {
                         Text("|").foregroundColor(neonCyan.opacity(0.5))
                         
                         Button("DESELECT ALL") {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             let ids = viewModel.filteredItems.map { $0.id }
                             viewModel.selection.subtract(ids)
                         }
@@ -119,23 +122,64 @@ struct SectorScannerView: View {
                     ScrollView {
                         LazyVStack(spacing: 8) {
                             ForEach(viewModel.filteredItems) { item in
-                                DataNodeView(
-                                    item: item,
-                                    isSelected: viewModel.selection.contains(item.id),
-                                    neonCyan: neonCyan,
-                                    neonOrange: neonOrange
-                                )
-                                .onTapGesture {
-                                    NSSound(named: NSSound.Name("Pop"))?.play()
+                                Button(action: {
+                                    SoundManager.shared.playSound("Pop")
                                     if viewModel.selection.contains(item.id) {
                                         viewModel.selection.remove(item.id)
                                     } else {
                                         viewModel.selection.insert(item.id)
                                     }
+                                    focusedItemId = item.id
+                                }) {
+                                    DataNodeView(
+                                        item: item,
+                                        isSelected: viewModel.selection.contains(item.id),
+                                        neonCyan: neonCyan,
+                                        neonOrange: neonOrange
+                                    )
+                                    .background(focusedItemId == item.id ? Color.white.opacity(0.15) : Color.clear)
+                                    .overlay(Rectangle().stroke(viewModel.selection.contains(item.id) ? neonOrange : (focusedItemId == item.id ? .white : neonCyan.opacity(0.3)), lineWidth: focusedItemId == item.id ? 3 : 1))
+                                    .shadow(color: focusedItemId == item.id ? .white.opacity(0.8) : .clear, radius: focusedItemId == item.id ? 8 : 0)
+                                    .scaleEffect(focusedItemId == item.id ? 1.03 : 1.0)
+                                    .animation(.spring(), value: focusedItemId)
                                 }
+                                .buttonStyle(.plain)
+                                .focused($focusedItemId, equals: item.id)
                             }
                         }
                         .padding()
+                    }
+                    .onMoveCommand { direction in
+                        guard let currentFocus = focusedItemId,
+                              let currentIndex = viewModel.filteredItems.firstIndex(where: { $0.id == currentFocus }) else {
+                            if let first = viewModel.filteredItems.first {
+                                focusedItemId = first.id
+                            }
+                            return
+                        }
+                        
+                        switch direction {
+                        case .up:
+                            if currentIndex > 0 {
+                                focusedItemId = viewModel.filteredItems[currentIndex - 1].id
+                            }
+                        case .down:
+                            if currentIndex < viewModel.filteredItems.count - 1 {
+                                focusedItemId = viewModel.filteredItems[currentIndex + 1].id
+                            }
+                        case .left:
+                            focusLeftPanel = true
+                        default:
+                            break
+                        }
+                    }
+                    .onChange(of: focusRightPanel) { _, newValue in
+                        if newValue {
+                            focusRightPanel = false
+                            if focusedItemId == nil {
+                                focusedItemId = viewModel.filteredItems.first?.id
+                            }
+                        }
                     }
                 }
                 
@@ -151,7 +195,7 @@ struct SectorScannerView: View {
                     }
                     
                     VortexButton(title: "INITIATE SCAN", color: neonCyan) {
-                        NSSound(named: NSSound.Name("Hero"))?.play()
+                        SoundManager.shared.playSound("Hero")
                         Task {
                             await viewModel.startScan()
                         }
@@ -160,12 +204,12 @@ struct SectorScannerView: View {
                     Spacer()
                     
                     VortexButton(title: "TERMINAL", color: neonCyan) {
-                        NSSound(named: NSSound.Name("Tink"))?.play()
+                        SoundManager.shared.playSound("Tink")
                         withAnimation { showLogs.toggle() }
                     }
                     
                     VortexButton(title: "PURGE SELECTED", color: neonOrange) {
-                        NSSound(named: NSSound.Name("Basso"))?.play()
+                        SoundManager.shared.playSound("Basso")
                         withAnimation {
                             showPurgeWarning = true
                         }
@@ -184,14 +228,14 @@ struct SectorScannerView: View {
                     title: "WARNING: DATA DESTRUCTION IMMINENT",
                     message: "You are about to permanently delete \(viewModel.selection.count) item(s).",
                     confirmAction: {
-                        NSSound(named: NSSound.Name("Submarine"))?.play()
+                        SoundManager.shared.playSound("Submarine")
                         withAnimation { showPurgeWarning = false }
                         Task {
                             await viewModel.cleanSelected()
                         }
                     },
                     cancelAction: {
-                        NSSound(named: NSSound.Name("Tink"))?.play()
+                        SoundManager.shared.playSound("Tink")
                         withAnimation { showPurgeWarning = false }
                     }
                 )

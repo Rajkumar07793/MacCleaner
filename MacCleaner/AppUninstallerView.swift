@@ -4,6 +4,10 @@ struct AppUninstallerView: View {
     @StateObject private var viewModel = AppUninstallerViewModel()
     @State private var showWarning = false
     @State private var isPulsing = false
+    @FocusState private var focusedAppId: UUID?
+    
+    @Binding var focusRightPanel: Bool
+    @Binding var focusLeftPanel: Bool
     
     @EnvironmentObject var themeManager: ThemeManager
     var neonCyan: Color { themeManager.primary }
@@ -33,7 +37,7 @@ struct AppUninstallerView: View {
                     Menu {
                         ForEach(AppUninstallerViewModel.SortType.allCases, id: \.self) { sort in
                             Button(sort.rawValue) {
-                                NSSound(named: NSSound.Name("Tink"))?.play()
+                                SoundManager.shared.playSound("Tink")
                                 withAnimation { viewModel.currentSort = sort }
                             }
                         }
@@ -54,7 +58,7 @@ struct AppUninstallerView: View {
                     VStack {
                         Spacer()
                         VortexButton(title: "SCAN FOR APPLICATIONS", color: neonCyan) {
-                            NSSound(named: NSSound.Name("Hero"))?.play()
+                            SoundManager.shared.playSound("Hero")
                             Task { await viewModel.scanApps() }
                         }
                         Spacer()
@@ -63,48 +67,87 @@ struct AppUninstallerView: View {
                     ScrollView {
                         LazyVStack(spacing: 8) {
                             ForEach(viewModel.sortedApps) { app in
-                                HStack {
-                                    Image(systemName: viewModel.selection.contains(app.id) ? "checkmark.square.fill" : "square")
-                                        .foregroundColor(viewModel.selection.contains(app.id) ? neonOrange : neonCyan)
-                                        .font(.system(size: 20))
-                                    
-                                    Image(nsImage: app.icon)
-                                        .resizable()
-                                        .frame(width: 32, height: 32)
-                                    
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(app.name.uppercased())
-                                            .font(.system(size: 14, weight: .bold, design: .monospaced))
-                                            .foregroundColor(viewModel.selection.contains(app.id) ? neonOrange : .white)
-                                        
-                                        Text(app.path.path)
-                                            .font(.system(size: 10, design: .monospaced))
-                                            .foregroundColor(.gray)
-                                            .lineLimit(1)
-                                            .truncationMode(.middle)
-                                    }
-                                    
-                                    Spacer()
-                                    
-                                    Text(formatBytes(app.size))
-                                        .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                        .foregroundColor(viewModel.selection.contains(app.id) ? neonOrange : neonCyan)
-                                        .frame(width: 80, alignment: .trailing)
-                                }
-                                .padding()
-                                .background(Color.black.opacity(0.5))
-                                .overlay(Rectangle().stroke(viewModel.selection.contains(app.id) ? neonOrange : neonCyan.opacity(0.3), lineWidth: 1))
-                                .onTapGesture {
-                                    NSSound(named: NSSound.Name("Pop"))?.play()
+                                Button(action: {
+                                    SoundManager.shared.playSound("Pop")
                                     if viewModel.selection.contains(app.id) {
                                         viewModel.selection.remove(app.id)
                                     } else {
                                         viewModel.selection.insert(app.id)
                                     }
+                                    focusedAppId = app.id
+                                }) {
+                                    HStack {
+                                        Image(systemName: viewModel.selection.contains(app.id) ? "checkmark.square.fill" : "square")
+                                            .foregroundColor(viewModel.selection.contains(app.id) ? neonOrange : neonCyan)
+                                            .font(.system(size: 20))
+                                        
+                                        Image(nsImage: app.icon)
+                                            .resizable()
+                                            .frame(width: 32, height: 32)
+                                        
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(app.name.uppercased())
+                                                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                                .foregroundColor(viewModel.selection.contains(app.id) ? neonOrange : .white)
+                                            
+                                            Text(app.path.path)
+                                                .font(.system(size: 10, design: .monospaced))
+                                                .foregroundColor(.gray)
+                                                .lineLimit(1)
+                                                .truncationMode(.middle)
+                                        }
+                                        
+                                        Spacer()
+                                        
+                                        Text(formatBytes(app.size))
+                                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                            .foregroundColor(viewModel.selection.contains(app.id) ? neonOrange : neonCyan)
+                                            .frame(width: 80, alignment: .trailing)
+                                    }
+                                    .padding()
+                                    .background(focusedAppId == app.id ? Color.white.opacity(0.15) : Color.black.opacity(0.5))
+                                    .overlay(Rectangle().stroke(viewModel.selection.contains(app.id) ? neonOrange : (focusedAppId == app.id ? .white : neonCyan.opacity(0.3)), lineWidth: focusedAppId == app.id ? 3 : 1))
+                                    .shadow(color: focusedAppId == app.id ? .white.opacity(0.8) : .clear, radius: focusedAppId == app.id ? 8 : 0)
+                                    .scaleEffect(focusedAppId == app.id ? 1.03 : 1.0)
+                                    .animation(.spring(), value: focusedAppId)
                                 }
+                                .buttonStyle(.plain)
+                                .focused($focusedAppId, equals: app.id)
                             }
                         }
                         .padding()
+                    }
+                    .onMoveCommand { direction in
+                        guard let currentFocus = focusedAppId,
+                              let currentIndex = viewModel.sortedApps.firstIndex(where: { $0.id == currentFocus }) else {
+                            if let first = viewModel.sortedApps.first {
+                                focusedAppId = first.id
+                            }
+                            return
+                        }
+                        
+                        switch direction {
+                        case .up:
+                            if currentIndex > 0 {
+                                focusedAppId = viewModel.sortedApps[currentIndex - 1].id
+                            }
+                        case .down:
+                            if currentIndex < viewModel.sortedApps.count - 1 {
+                                focusedAppId = viewModel.sortedApps[currentIndex + 1].id
+                            }
+                        case .left:
+                            focusLeftPanel = true
+                        default:
+                            break
+                        }
+                    }
+                    .onChange(of: focusRightPanel) { _, newValue in
+                        if newValue {
+                            focusRightPanel = false
+                            if focusedAppId == nil {
+                                focusedAppId = viewModel.sortedApps.first?.id
+                            }
+                        }
                     }
                 }
                 
@@ -116,13 +159,13 @@ struct AppUninstallerView: View {
                     
                     if !viewModel.apps.isEmpty {
                         VortexButton(title: "SELECT ALL", color: neonCyan) {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             withAnimation { viewModel.selection = Set(viewModel.apps.map { $0.id }) }
                         }
                         .padding(.leading, 10)
                         
                         VortexButton(title: "DESELECT ALL", color: neonOrange) {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             withAnimation { viewModel.selection.removeAll() }
                         }
                         .padding(.leading, 10)
@@ -131,7 +174,7 @@ struct AppUninstallerView: View {
                     Spacer()
                     
                     VortexButton(title: "UNINSTALL SELECTED", color: neonOrange) {
-                        NSSound(named: NSSound.Name("Basso"))?.play()
+                        SoundManager.shared.playSound("Basso")
                         withAnimation { showWarning = true }
                     }
                     .disabled(viewModel.selection.isEmpty)

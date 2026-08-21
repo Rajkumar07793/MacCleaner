@@ -67,7 +67,7 @@ struct DataNodeView: View {
             Spacer()
             
             Button(action: {
-                NSSound(named: NSSound.Name("Tink"))?.play()
+                SoundManager.shared.playSound("Tink")
                 NSWorkspace.shared.open(item.path)
             }) {
                 Image(systemName: "eye")

@@ -4,6 +4,10 @@ struct DuplicateHunterView: View {
     @StateObject private var viewModel = DuplicateHunterViewModel()
     @State private var showWarning = false
     @State private var isPulsing = false
+    @FocusState private var focusedDuplicateId: URL?
+    
+    @Binding var focusRightPanel: Bool
+    @Binding var focusLeftPanel: Bool
     
     @EnvironmentObject var themeManager: ThemeManager
     var neonCyan: Color { themeManager.primary }
@@ -40,7 +44,7 @@ struct DuplicateHunterView: View {
                     Menu {
                         ForEach(DuplicateHunterViewModel.SortType.allCases, id: \.self) { sort in
                             Button(sort.rawValue) {
-                                NSSound(named: NSSound.Name("Tink"))?.play()
+                                SoundManager.shared.playSound("Tink")
                                 withAnimation { viewModel.currentSort = sort }
                             }
                         }
@@ -96,35 +100,43 @@ struct DuplicateHunterView: View {
                                     
                                     VStack(spacing: 2) {
                                         ForEach(group.files, id: \.self) { url in
-                                            HStack {
-                                                Image(systemName: viewModel.selection.contains(url) ? "checkmark.square.fill" : "square")
-                                                    .foregroundColor(viewModel.selection.contains(url) ? neonOrange : neonCyan)
-                                                
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(url.lastPathComponent)
-                                                        .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                                        .foregroundColor(viewModel.selection.contains(url) ? neonOrange : .white)
-                                                    
-                                                    Text(url.deletingLastPathComponent().path)
-                                                        .font(.system(size: 10, design: .monospaced))
-                                                        .foregroundColor(.gray)
-                                                        .lineLimit(1)
-                                                        .truncationMode(.middle)
-                                                }
-                                                
-                                                Spacer()
-                                            }
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 6)
-                                            .background(Color.black.opacity(0.5))
-                                            .onTapGesture {
-                                                NSSound(named: NSSound.Name("Pop"))?.play()
+                                            Button(action: {
+                                                SoundManager.shared.playSound("Pop")
                                                 if viewModel.selection.contains(url) {
                                                     viewModel.selection.remove(url)
                                                 } else {
                                                     viewModel.selection.insert(url)
                                                 }
+                                                focusedDuplicateId = url
+                                            }) {
+                                                HStack {
+                                                    Image(systemName: viewModel.selection.contains(url) ? "checkmark.square.fill" : "square")
+                                                        .foregroundColor(viewModel.selection.contains(url) ? neonOrange : neonCyan)
+                                                    
+                                                    VStack(alignment: .leading, spacing: 2) {
+                                                        Text(url.lastPathComponent)
+                                                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                                            .foregroundColor(viewModel.selection.contains(url) ? neonOrange : .white)
+                                                        
+                                                        Text(url.deletingLastPathComponent().path)
+                                                            .font(.system(size: 10, design: .monospaced))
+                                                            .foregroundColor(.gray)
+                                                            .lineLimit(1)
+                                                            .truncationMode(.middle)
+                                                    }
+                                                    
+                                                    Spacer()
+                                                }
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 6)
+                                                .background(focusedDuplicateId == url ? Color.white.opacity(0.15) : Color.black.opacity(0.5))
+                                                .overlay(Rectangle().stroke(focusedDuplicateId == url ? .white : .clear, lineWidth: focusedDuplicateId == url ? 3 : 0))
+                                                .shadow(color: focusedDuplicateId == url ? .white.opacity(0.8) : .clear, radius: focusedDuplicateId == url ? 8 : 0)
+                                                .scaleEffect(focusedDuplicateId == url ? 1.03 : 1.0)
+                                                .animation(.spring(), value: focusedDuplicateId)
                                             }
+                                            .buttonStyle(.plain)
+                                            .focused($focusedDuplicateId, equals: url)
                                         }
                                     }
                                     .padding(.bottom, 4)
@@ -134,6 +146,39 @@ struct DuplicateHunterView: View {
                             }
                         }
                         .padding()
+                    }
+                    .onMoveCommand { direction in
+                        let flatUrls = viewModel.sortedGroups.flatMap { $0.files }
+                        guard let currentFocus = focusedDuplicateId,
+                              let currentIndex = flatUrls.firstIndex(of: currentFocus) else {
+                            if let first = flatUrls.first {
+                                focusedDuplicateId = first
+                            }
+                            return
+                        }
+                        
+                        switch direction {
+                        case .up:
+                            if currentIndex > 0 {
+                                focusedDuplicateId = flatUrls[currentIndex - 1]
+                            }
+                        case .down:
+                            if currentIndex < flatUrls.count - 1 {
+                                focusedDuplicateId = flatUrls[currentIndex + 1]
+                            }
+                        case .left:
+                            focusLeftPanel = true
+                        default:
+                            break
+                        }
+                    }
+                    .onChange(of: focusRightPanel) { _, newValue in
+                        if newValue {
+                            focusRightPanel = false
+                            if focusedDuplicateId == nil {
+                                focusedDuplicateId = viewModel.sortedGroups.flatMap { $0.files }.first
+                            }
+                        }
                     }
                 }
                 
@@ -151,7 +196,7 @@ struct DuplicateHunterView: View {
                     
                     if !viewModel.duplicateGroups.isEmpty {
                         VortexButton(title: "SMART SELECT", color: neonCyan) {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             withAnimation {
                                 viewModel.smartSelect()
                             }
@@ -159,7 +204,7 @@ struct DuplicateHunterView: View {
                         .padding(.leading, 10)
                         
                         VortexButton(title: "DESELECT ALL", color: neonOrange) {
-                            NSSound(named: NSSound.Name("Tink"))?.play()
+                            SoundManager.shared.playSound("Tink")
                             withAnimation {
                                 viewModel.selection.removeAll()
                             }
@@ -170,7 +215,7 @@ struct DuplicateHunterView: View {
                     Spacer()
                     
                     VortexButton(title: "PURGE SELECTED (\(viewModel.selection.count))", color: neonOrange) {
-                        NSSound(named: NSSound.Name("Basso"))?.play()
+                        SoundManager.shared.playSound("Basso")
                         withAnimation { showWarning = true }
                     }
                     .disabled(viewModel.selection.isEmpty)

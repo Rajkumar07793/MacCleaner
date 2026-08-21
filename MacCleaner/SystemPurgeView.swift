@@ -3,9 +3,12 @@ import SwiftUI
 struct SystemPurgeView: View {
     @ObservedObject var viewModel: DashboardViewModel
     @Binding var showLogs: Bool
+    @Binding var focusRightPanel: Bool
+    @Binding var focusLeftPanel: Bool
     
     @State private var showSystemPurgeWarning = false
     @State private var selectedSystemPurges: Set<DashboardViewModel.PurgeProtocol> = []
+    @FocusState private var focusedPurge: DashboardViewModel.PurgeProtocol?
     
     @EnvironmentObject var themeManager: ThemeManager
     var neonCyan: Color { themeManager.primary }
@@ -22,7 +25,7 @@ struct SystemPurgeView: View {
                     Spacer()
                     
                     Button(action: {
-                        NSSound(named: NSSound.Name("Tink"))?.play()
+                        SoundManager.shared.playSound("Tink")
                         if selectedSystemPurges.count == DashboardViewModel.PurgeProtocol.allCases.count {
                             selectedSystemPurges.removeAll()
                         } else {
@@ -41,16 +44,18 @@ struct SystemPurgeView: View {
                 }
                 .padding()
                 
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 20)], spacing: 20) {
-                        ForEach(DashboardViewModel.PurgeProtocol.allCases, id: \.self) { purge in
-                            Button(action: {
-                                NSSound(named: NSSound.Name("Hero"))?.play()
+                GeometryReader { geometry in
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 20)], spacing: 20) {
+                            ForEach(DashboardViewModel.PurgeProtocol.allCases, id: \.self) { purge in
+                                Button(action: {
+                                SoundManager.shared.playSound("Hero")
                                 if selectedSystemPurges.contains(purge) {
                                     selectedSystemPurges.remove(purge)
                                 } else {
                                     selectedSystemPurges.insert(purge)
                                 }
+                                focusedPurge = purge
                             }) {
                                 VStack(spacing: 12) {
                                     Image(systemName: iconForPurge(purge))
@@ -63,27 +68,81 @@ struct SystemPurgeView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 30)
-                                .background(selectedSystemPurges.contains(purge) ? neonCyan.opacity(0.2) : Color.black.opacity(0.5))
-                                .overlay(Rectangle().stroke(selectedSystemPurges.contains(purge) ? neonOrange : neonCyan, lineWidth: 1))
-                                .shadow(color: neonOrange.opacity(0.3), radius: 10)
+                                .background(selectedSystemPurges.contains(purge) ? neonCyan.opacity(0.2) : (focusedPurge == purge ? Color.white.opacity(0.15) : Color.black.opacity(0.5)))
+                                .overlay(Rectangle().stroke(selectedSystemPurges.contains(purge) ? neonOrange : (focusedPurge == purge ? .white : neonCyan), lineWidth: focusedPurge == purge ? 3 : 1))
+                                .shadow(color: focusedPurge == purge ? .white.opacity(0.8) : neonOrange.opacity(0.3), radius: focusedPurge == purge ? 12 : 10)
+                                .scaleEffect(focusedPurge == purge ? 1.05 : 1.0)
+                                .animation(.spring(), value: focusedPurge)
                             }
                             .buttonStyle(.plain)
+                            .focused($focusedPurge, equals: purge)
+                        }
+                        .padding(.horizontal, 40)
+                    }
+                    .onMoveCommand { direction in
+                        let purges = DashboardViewModel.PurgeProtocol.allCases
+                        guard let currentFocus = focusedPurge,
+                              let currentIndex = purges.firstIndex(of: currentFocus) else {
+                            if let first = purges.first {
+                                focusedPurge = first
+                            }
+                            return
+                        }
+                        
+                        // Calculate number of columns based on GeometryReader width
+                        // Padding is 80 total (40 horizontal), item minimum is 250, spacing is 20
+                        let availableWidth = geometry.size.width - 80
+                        let columnCount = max(1, Int((availableWidth + 20) / 270))
+                        
+                        switch direction {
+                        case .up:
+                            if currentIndex >= columnCount {
+                                focusedPurge = purges[currentIndex - columnCount]
+                            } else {
+                                focusedPurge = purges[0]
+                            }
+                        case .down:
+                            if currentIndex + columnCount < purges.count {
+                                focusedPurge = purges[currentIndex + columnCount]
+                            } else {
+                                focusedPurge = purges.last!
+                            }
+                        case .left:
+                            if currentIndex > 0 {
+                                focusedPurge = purges[currentIndex - 1]
+                            } else {
+                                focusLeftPanel = true
+                            }
+                        case .right:
+                            if currentIndex < purges.count - 1 {
+                                focusedPurge = purges[currentIndex + 1]
+                            }
+                        default:
+                            break
                         }
                     }
-                    .padding(.horizontal, 40)
+                    .onChange(of: focusRightPanel) { _, newValue in
+                        if newValue {
+                            focusRightPanel = false
+                            if focusedPurge == nil {
+                                focusedPurge = DashboardViewModel.PurgeProtocol.allCases.first
+                            }
+                        }
+                    }
+                }
                 }
                 
                 Spacer()
                 
                 HStack {
                     VortexButton(title: "TERMINAL", color: neonCyan) {
-                        NSSound(named: NSSound.Name("Tink"))?.play()
+                        SoundManager.shared.playSound("Tink")
                         withAnimation { showLogs.toggle() }
                     }
                     Spacer()
                     if !selectedSystemPurges.isEmpty {
                         VortexButton(title: "EXECUTE SELECTED (\(selectedSystemPurges.count))", color: .red) {
-                            NSSound(named: NSSound.Name("Hero"))?.play()
+                            SoundManager.shared.playSound("Hero")
                             withAnimation {
                                 showSystemPurgeWarning = true
                             }
@@ -100,7 +159,7 @@ struct SystemPurgeView: View {
                     title: "WARNING: SYSTEM PURGE AUTHORIZED",
                     message: "Executing \(selectedSystemPurges.count) protocol(s). This will permanently clear developer caches.",
                     confirmAction: {
-                        NSSound(named: NSSound.Name("Submarine"))?.play()
+                        SoundManager.shared.playSound("Submarine")
                         withAnimation { showSystemPurgeWarning = false }
                         let purgesToRun = selectedSystemPurges
                         selectedSystemPurges.removeAll()
@@ -111,7 +170,7 @@ struct SystemPurgeView: View {
                         }
                     },
                     cancelAction: {
-                        NSSound(named: NSSound.Name("Tink"))?.play()
+                        SoundManager.shared.playSound("Tink")
                         withAnimation { showSystemPurgeWarning = false }
                     }
                 )

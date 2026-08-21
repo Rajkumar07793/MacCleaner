@@ -7,6 +7,7 @@ MacCleaner is a lightweight macOS utility built with SwiftUI that helps you free
 - **Folder Scanning**: Add multiple folders to scan for files.
 - **Size Sorting**: Files are automatically sorted by size (largest first) to help you quickly identify space hogs.
 - **Safe Deletion**: Select specific files to delete permanently from your disk.
+- **Developer System Purge**: Quickly clean out development caches (Xcode, npm, Gradle, etc.). Select multiple purge targets and execute them all at once.
 - **Background Processing**: Scanning and deletion are performed asynchronously in the background to keep the UI responsive.
 
 ## Requirements

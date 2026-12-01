@@ -236,8 +236,10 @@ struct SystemPurgeView: View {
         case .gradleCache: return "cup.and.saucer.fill"
         case .npmCache: return "shippingbox.fill"
         case .cocoapodsCache: return "leaf.fill"
-        case .antigravityLeftovers: return "sparkles"
         case .flutterProjects: return "swift"
+        case .dockerPrune: return "shippingbox.and.arrow.backward.fill"
+        case .nodeModules: return "folder.badge.minus"
+        case .homebrewCache: return "mug.fill"
         case .userCaches: return "memorychip"
         }
     }

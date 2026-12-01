@@ -10,11 +10,20 @@ import SwiftUI
 @main
 struct MacCleanerApp: App {
     @StateObject private var themeManager = ThemeManager()
+    @StateObject private var updaterManager = UpdaterManager()
     
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(themeManager)
+                .environmentObject(updaterManager)
+        }
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates...") {
+                    updaterManager.checkForUpdates()
+                }
+            }
         }
     }
 }

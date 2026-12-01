@@ -7,12 +7,15 @@ enum NavigationTarget: String, CaseIterable {
     case forgotten = "FORGOTTEN SECTORS"
     case duplicates = "DUPLICATE HUNTER"
     case uninstaller = "APP UNINSTALLER"
+    case organizer = "SMART ORGANIZER"
     case systemPurge = "SYSTEM PURGE"
 }
 
 struct ContentView: View {
     @EnvironmentObject var themeManager: ThemeManager
+    @EnvironmentObject var updaterManager: UpdaterManager
     @StateObject private var viewModel = DashboardViewModel()
+    @StateObject private var permissions = PermissionsManager()
     @State private var currentTarget: NavigationTarget = .dashboard
     @State private var showLogs = false
     @State private var terminalHeight: CGFloat = 250
@@ -79,6 +82,57 @@ struct ContentView: View {
                     }
                     
                     Spacer()
+
+                    // Full Disk Access Status
+                    Button(action: {
+                        SoundManager.shared.playSound("Tink")
+                        if !permissions.hasFullDiskAccess {
+                            permissions.openFullDiskAccessSettings()
+                        } else {
+                            permissions.refreshStatus()
+                        }
+                    }) {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(permissions.hasFullDiskAccess ? Color.green : neonOrange)
+                                .frame(width: 8, height: 8)
+                            Text(permissions.hasFullDiskAccess ? "FULL DISK ACCESS: OK" : "GRANT FULL DISK ACCESS")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundColor(permissions.hasFullDiskAccess ? .green : neonOrange)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(Color.black.opacity(0.5))
+                        .overlay(Rectangle().stroke(permissions.hasFullDiskAccess ? Color.green.opacity(0.6) : neonOrange, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                        permissions.refreshStatus()
+                    }
+
+                    // Check for Updates
+                    Button(action: {
+                        SoundManager.shared.playSound("Tink")
+                        updaterManager.checkForUpdates()
+                    }) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 11))
+                                .foregroundColor(neonCyan)
+                            Text(updaterManager.statusMessage?.uppercased() ?? "CHECK UPDATES")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundColor(neonCyan)
+                                .lineLimit(1)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(Color.black.opacity(0.5))
+                        .overlay(Rectangle().stroke(neonCyan.opacity(0.4), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(updaterManager.isChecking)
                     
                     // Theme Switcher
                     VStack(alignment: .leading, spacing: 8) {
@@ -204,6 +258,8 @@ struct ContentView: View {
                             DuplicateHunterView(focusRightPanel: $focusRightPanel, focusLeftPanel: $focusLeftPanel)
                         case .uninstaller:
                             AppUninstallerView(focusRightPanel: $focusRightPanel, focusLeftPanel: $focusLeftPanel)
+                        case .organizer:
+                            SmartOrganizerView()
                         case .systemPurge:
                             SystemPurgeView(viewModel: viewModel, showLogs: $showLogs, focusRightPanel: $focusRightPanel, focusLeftPanel: $focusLeftPanel)
                         }
@@ -247,6 +303,7 @@ struct ContentView: View {
         case .forgotten: return "clock.arrow.circlepath"
         case .duplicates: return "doc.on.doc"
         case .uninstaller: return "trash.slash"
+        case .organizer: return "folder.badge.gearshape"
         case .systemPurge: return "bolt.fill"
         }
     }

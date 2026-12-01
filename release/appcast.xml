@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>VORTEX Changelog</title>
+    <link>https://github.com/Rajkumar07793/MacCleaner</link>
+    <description>Most recent changes with links to updates.</description>
+    <language>en</language>
+    <item>
+      <title>Version 1.0</title>
+      <pubDate>Tue, 01 Dec 2026 12:00:00 +0000</pubDate>
+      <sparkle:version>1</sparkle:version>
+      <sparkle:shortVersionString>1.0</sparkle:version>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <enclosure
+        url="https://github.com/Rajkumar07793/MacCleaner/releases/download/v1.0/VORTEX.dmg"
+        sparkle:edSignature="REPLACE_WITH_SIGN_UPDATE_OUTPUT"
+        length="0"
+        type="application/octet-stream" />
+    </item>
+  </channel>
+</rss>

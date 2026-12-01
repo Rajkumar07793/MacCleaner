@@ -248,8 +248,10 @@ class DashboardViewModel: ObservableObject {
         case gradleCache = "GRADLE CACHES"
         case npmCache = "NPM CACHES"
         case cocoapodsCache = "COCOAPODS CACHE"
-        case antigravityLeftovers = "ANTIGRAVITY LEFTOVERS"
         case flutterProjects = "FLUTTER PROJECTS"
+        case dockerPrune = "DOCKER SYSTEM PRUNE"
+        case nodeModules = "NODE_MODULES CLEANUP"
+        case homebrewCache = "HOMEBREW CACHE"
         case userCaches = "USER CACHES"
         
         var id: String { self.rawValue }
@@ -270,10 +272,14 @@ class DashboardViewModel: ObservableObject {
             command = "npm cache clean --force || rm -rf ~/.npm"
         case .cocoapodsCache:
             command = "pod cache clean --all || rm -rf ~/Library/Caches/CocoaPods"
-        case .antigravityLeftovers:
-            command = "rm -rf ~/.antigravity ~/.gemini ~/.antigravity-ide"
         case .flutterProjects:
-            command = "find ~/Desktop/Raj/Flutter\\ projects -name pubspec.yaml -exec dirname {} \\; | xargs -I {} sh -c 'cd \"{}\" && flutter clean'"
+            command = "for dir in ~/Developer ~/Projects ~/Documents ~/Desktop; do [ -d \"$dir\" ] && find \"$dir\" -maxdepth 4 -name pubspec.yaml -exec dirname {} \\; ; done | xargs -I {} sh -c 'cd \"{}\" && (command -v flutter >/dev/null 2>&1 && flutter clean || rm -rf build .dart_tool)'"
+        case .dockerPrune:
+            command = "command -v docker >/dev/null 2>&1 && docker system prune -af --volumes || echo 'Docker CLI not found'"
+        case .nodeModules:
+            command = "for dir in ~/Developer ~/Projects ~/Documents ~/Desktop; do [ -d \"$dir\" ] && find \"$dir\" -maxdepth 4 -name node_modules -type d -prune -exec rm -rf {} + ; done"
+        case .homebrewCache:
+            command = "command -v brew >/dev/null 2>&1 && brew cleanup --prune=all || echo 'Homebrew not found'"
         case .userCaches:
             command = "rm -rf ~/Library/Caches/*"
         }

@@ -12,8 +12,8 @@ MacCleaner is a lightweight macOS utility built with SwiftUI that helps you free
 
 ## Requirements
 
-- macOS 12.0 or newer
-- Xcode 14.0 or newer (for building the project)
+- macOS 14.0 or newer
+- Xcode 15.0 or newer (for building the project)
 
 ## Getting Started
 
@@ -34,3 +34,22 @@ MacCleaner is a lightweight macOS utility built with SwiftUI that helps you free
 - **SwiftUI**: For modern and responsive user interface.
 - **Combine**: Used for state management and UI updates.
 - **Swift Concurrency (async/await)**: Used to perform file system operations on background threads efficiently.
+
+## Building & Distribution (DMG)
+
+### Beta / Unsigned Build (No Developer ID Required)
+Build an ad-hoc signed `.dmg` (`build/release/VORTEX-beta.dmg`):
+```zsh
+./scripts/release_dmg.sh --beta-unsigned
+```
+
+**Note for Beta Testers:** Because this build is not notarized by Apple, macOS Gatekeeper will warn on first launch when downloaded from the web. Drag `MacCleaner.app` to `/Applications`, then either allow it in **System Settings → Privacy & Security → Open Anyway** or run:
+```zsh
+xattr -dr com.apple.quarantine /Applications/MacCleaner.app
+```
+
+### Public Release (Developer ID + Notarized)
+Requires an active `Developer ID Application` certificate and a `notarytool` keychain profile (`vortex-notary`):
+```zsh
+./scripts/release_dmg.sh
+```

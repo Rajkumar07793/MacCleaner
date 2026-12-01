@@ -8,7 +8,7 @@ VORTEX (`MacCleaner`) is a lightweight, local-first macOS utility built with Swi
 
 - **Homebrew (Recommended):**
   ```zsh
-  brew install --cask --no-quarantine Rajkumar07793/vortex/vortex
+  brew install --cask Rajkumar07793/vortex/vortex
   ```
 - **Latest Release:** [VORTEX v1.0 (Beta)](https://github.com/Rajkumar07793/MacCleaner/releases/tag/v1.0)
 - **Direct DMG Download:** [VORTEX-beta.dmg](https://github.com/Rajkumar07793/MacCleaner/releases/download/v1.0/VORTEX-beta.dmg)

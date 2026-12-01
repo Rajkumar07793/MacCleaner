@@ -12,6 +12,10 @@ MacCleaner is a lightweight macOS utility built with SwiftUI that helps you free
 > xattr -dr com.apple.quarantine /Applications/MacCleaner.app
 > ```
 
+## Screenshots
+
+![VORTEX Dashboard](documentation/screenshots/dashboard.png)
+
 ## Features
 
 - **Folder Scanning**: Add multiple folders to scan for files.

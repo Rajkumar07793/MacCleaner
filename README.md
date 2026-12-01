@@ -2,6 +2,16 @@
 
 MacCleaner is a lightweight macOS utility built with SwiftUI that helps you free up disk space by scanning selected folders, identifying large files, and allowing you to easily delete them.
 
+## Download
+
+- **Latest Release:** [VORTEX v1.0 (Beta)](https://github.com/Rajkumar07793/MacCleaner/releases/tag/v1.0)
+- **Direct DMG Download:** [VORTEX-beta.dmg](https://github.com/Rajkumar07793/MacCleaner/releases/download/v1.0/VORTEX-beta.dmg)
+
+> **Beta Install Note:** Drag `MacCleaner.app` to `/Applications`, then allow it in **System Settings → Privacy & Security → Open Anyway** or run:
+> ```zsh
+> xattr -dr com.apple.quarantine /Applications/MacCleaner.app
+> ```
+
 ## Features
 
 - **Folder Scanning**: Add multiple folders to scan for files.

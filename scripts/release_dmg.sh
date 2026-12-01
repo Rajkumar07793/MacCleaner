@@ -15,7 +15,7 @@ if [[ "${1:-}" == "--beta-unsigned" ]]; then
   BETA_UNSIGNED=true
 fi
 
-APP_NAME="MacCleaner"
+APP_NAME="VORTEX"
 SCHEME="MacCleaner"
 PROJECT="MacCleaner.xcodeproj"
 BUILD_DIR="build/release"

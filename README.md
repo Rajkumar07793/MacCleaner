@@ -1,6 +1,8 @@
-# MacCleaner
+# VORTEX (MacCleaner)
 
-MacCleaner is a lightweight macOS utility built with SwiftUI that helps you free up disk space by scanning selected folders, identifying large files, and allowing you to easily delete them.
+![GitHub Downloads](https://img.shields.io/github/downloads/Rajkumar07793/MacCleaner/total)
+
+VORTEX (`MacCleaner`) is a lightweight, local-first macOS utility built with SwiftUI that helps you reclaim disk space, purge developer caches, remove duplicate files and unused apps, and organize loose folders.
 
 ## Download
 
@@ -18,11 +20,13 @@ MacCleaner is a lightweight macOS utility built with SwiftUI that helps you free
 
 ## Features
 
-- **Folder Scanning**: Add multiple folders to scan for files.
-- **Size Sorting**: Files are automatically sorted by size (largest first) to help you quickly identify space hogs.
-- **Safe Deletion**: Select specific files to delete permanently from your disk.
-- **Developer System Purge**: Quickly clean out development caches (Xcode, npm, Gradle, etc.). Select multiple purge targets and execute them all at once.
-- **Background Processing**: Scanning and deletion are performed asynchronously in the background to keep the UI responsive.
+- **Sector Scanner**: Add multiple folders, filter/sort by size, kind, or date, and safely remove large files.
+- **Forgotten Sectors**: Find old, oversized files that haven't been touched in months.
+- **Duplicate Hunter**: Detect and purge duplicate files across selected folders.
+- **App Uninstaller**: Remove applications along with their leftover support files.
+- **Smart File Organizer**: Preview and auto-sort loose files (e.g., `Downloads`) into `Images`, `Documents`, `Archives`, `Media`, `Code & Data`, and `Other`.
+- **Developer System Purge**: Clean Xcode `DerivedData`/simulators/device support, Gradle, npm, CocoaPods, Flutter, Docker, `node_modules`, Homebrew, and user caches in one place.
+- **Full Disk Access & Theme Controls**: Built-in Full Disk Access status indicator, theme switcher, and terminal log drawer.
 
 ## Requirements
 
@@ -52,14 +56,9 @@ MacCleaner is a lightweight macOS utility built with SwiftUI that helps you free
 ## Building & Distribution (DMG)
 
 ### Beta / Unsigned Build (No Developer ID Required)
-Build an ad-hoc signed `.dmg` (`build/release/VORTEX-beta.dmg`):
+Build an ad-hoc signed `.dmg` (`build/release/VORTEX-beta.dmg`) using the beta install instructions in [Download](#download) above:
 ```zsh
 ./scripts/release_dmg.sh --beta-unsigned
-```
-
-**Note for Beta Testers:** Because this build is not notarized by Apple, macOS Gatekeeper will warn on first launch when downloaded from the web. Drag `MacCleaner.app` to `/Applications`, then either allow it in **System Settings → Privacy & Security → Open Anyway** or run:
-```zsh
-xattr -dr com.apple.quarantine /Applications/MacCleaner.app
 ```
 
 ### Public Release (Developer ID + Notarized)
